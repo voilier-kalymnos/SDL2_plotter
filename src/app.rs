@@ -159,6 +159,12 @@ pub(crate) fn chart_texture(
     width: u32,
     height: u32,
 ) -> Result<Texture, String> {
+    if width > mbtiles_renderer::MAX_TEXTURE_SIZE || height > mbtiles_renderer::MAX_TEXTURE_SIZE {
+        return Err(format!(
+            "Window dimensions {width}x{height} exceed SDL texture limit {}",
+            mbtiles_renderer::MAX_TEXTURE_SIZE
+        ));
+    }
     let (texture_width, texture_height) = MBTilesRenderer::texture_dimensions(width, height);
     let mut texture = texture_creator
         .create_texture_streaming(

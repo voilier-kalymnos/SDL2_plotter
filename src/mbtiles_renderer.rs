@@ -34,6 +34,7 @@ pub use view::ChartView;
 
 const ZOOM_ANIMATION_DURATION: Duration = Duration::from_millis(240);
 const ROTATION_MARGIN: u32 = 4;
+pub(crate) const MAX_TEXTURE_SIZE: u32 = 4096;
 const MAP_BACKGROUND: Rgba<u8> = Rgba([245, 245, 245, 255]);
 
 /// Diagonal lines over every filled area, one pixel wide every
@@ -167,7 +168,8 @@ impl MBTilesRenderer {
 
     pub fn texture_dimensions(width: u32, height: u32) -> (u32, u32) {
         let side = ((width as f64).hypot(height as f64)).ceil() as u32 + ROTATION_MARGIN;
-        let scaled_side = side * 2 + ROTATION_MARGIN;
+        let scaled_side = side.saturating_mul(2).saturating_add(ROTATION_MARGIN);
+        let scaled_side = scaled_side.min(MAX_TEXTURE_SIZE);
         (scaled_side, scaled_side)
     }
 
@@ -193,6 +195,8 @@ impl MBTilesRenderer {
             let (width, height) = rotated_bounds(self.width, self.height, self.rotation);
             (width + ROTATION_MARGIN, height + ROTATION_MARGIN)
         };
+        let width = width.min(self.render_width);
+        let height = height.min(self.render_height);
         Rect::new(
             (self.render_width - width) as i32 / 2,
             (self.render_height - height) as i32 / 2,
@@ -668,7 +672,16 @@ mod tests {
     fn texture_dimensions_cover_full_screen_after_rotation() {
         let (width, height) = MBTilesRenderer::texture_dimensions(1600, 800);
         assert_eq!(width, height);
-        assert!(width >= 2 * 1600.0_f64.hypot(800.0) as u32);
+        assert!(width >= 1600.0_f64.hypot(800.0) as u32);
+        assert!(width <= MAX_TEXTURE_SIZE);
+    }
+
+    #[test]
+    fn texture_dimensions_are_bounded_for_a_full_hd_screen() {
+        assert_eq!(
+            MBTilesRenderer::texture_dimensions(3840, 2160),
+            (4096, 4096)
+        );
     }
 
     /// Renders a 512x256 view centred on (0, 0) and returns the centre pixel.
