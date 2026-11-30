@@ -13,7 +13,7 @@ use super::chart_manager::{kind_tap, Cell, ChartEdit, Hit, KindTap};
 use super::export_dialog::ExportDialogResult;
 use super::gesture::Gesture;
 use super::tools::{ClickRequest, Target};
-use super::{AppAction, Mouse, PendingWaypoint, Plotter};
+use super::{AppAction, Mouse, Plotter};
 use crate::screen::Screen;
 use crate::Mode;
 
@@ -22,59 +22,6 @@ use crate::Mode;
 const DRAG_REDRAW_INTERVAL: Duration = Duration::from_millis(100);
 
 impl Plotter<'_> {
-    pub(super) fn handle_pending_waypoint_event(&mut self, event: &Event) {
-        match event {
-            Event::TextInput { text, .. } => {
-                if let Some(pending) = self.pending_waypoint.as_mut() {
-                    for character in text.chars().filter(|character| !character.is_control()) {
-                        if pending.name.chars().count() >= 64 {
-                            break;
-                        }
-                        pending.name.push(character);
-                    }
-                }
-                self.dirty = true;
-            }
-            Event::KeyDown {
-                keycode: Some(sdl2::keyboard::Keycode::Return | sdl2::keyboard::Keycode::KpEnter),
-                repeat: false,
-                ..
-            } => {
-                if self
-                    .pending_waypoint
-                    .as_ref()
-                    .is_some_and(|pending| !pending.name.trim().is_empty())
-                {
-                    if let Some(pending) = self.pending_waypoint.take() {
-                        self.text_input.stop();
-                        self.session.name_waypoint(pending.position, &pending.name);
-                    }
-                }
-                self.dirty = true;
-            }
-            Event::KeyDown {
-                keycode: Some(sdl2::keyboard::Keycode::Escape),
-                repeat: false,
-                ..
-            } => {
-                self.pending_waypoint = None;
-                self.text_input.stop();
-                self.dirty = true;
-            }
-            Event::KeyDown {
-                keycode: Some(sdl2::keyboard::Keycode::Backspace),
-                repeat: false,
-                ..
-            } => {
-                if let Some(pending) = self.pending_waypoint.as_mut() {
-                    pending.name.pop();
-                }
-                self.dirty = true;
-            }
-            _ => {}
-        }
-    }
-
     /// Every event while the chart manager is open: taps on its cells,
     /// the wheel for pages, typing a name, Escape to close.
     pub(super) fn handle_chart_manager_event(&mut self, event: &Event) {
@@ -170,11 +117,6 @@ impl Plotter<'_> {
     }
 
     pub(super) fn handle_keyboard_event(&mut self, event: &Event) {
-        if self.pending_waypoint.is_some() {
-            self.handle_pending_waypoint_event(event);
-            return;
-        }
-
         if let Event::KeyDown {
             keycode: Some(keycode),
             keymod,
@@ -338,9 +280,7 @@ impl Plotter<'_> {
                     "DEBUG",
                     format!("Souris bouton enfoncé: {mouse_btn:?} ({x}, {y})"),
                 );
-                if self.pending_waypoint.is_none() {
-                    self.handle_mouse_event(&event, screen, texture)?;
-                }
+                self.handle_mouse_event(&event, screen, texture)?;
             }
             Event::MouseButtonUp {
                 mouse_btn, x, y, ..
@@ -349,20 +289,14 @@ impl Plotter<'_> {
                     "DEBUG",
                     format!("Souris bouton relâché: {mouse_btn:?} ({x}, {y})"),
                 );
-                if self.pending_waypoint.is_none() {
-                    self.handle_mouse_event(&event, screen, texture)?;
-                }
+                self.handle_mouse_event(&event, screen, texture)?;
             }
             Event::MouseWheel { y, .. } => {
                 crate::diagnostics::record("DEBUG", format!("Molette souris: {y}"));
-                if self.pending_waypoint.is_none() {
-                    self.handle_mouse_event(&event, screen, texture)?;
-                }
+                self.handle_mouse_event(&event, screen, texture)?;
             }
             Event::MouseMotion { .. } => {
-                if self.pending_waypoint.is_none() {
-                    self.handle_mouse_event(&event, screen, texture)?;
-                }
+                self.handle_mouse_event(&event, screen, texture)?;
             }
             Event::Quit { .. } => {
                 crate::diagnostics::record("INFO", "Événement SDL Quit reçu");
@@ -481,10 +415,7 @@ impl Plotter<'_> {
                     return;
                 }
                 if let Some(ClickRequest::NameWaypoint(position)) = self.session.click(at) {
-                    self.pending_waypoint = Some(PendingWaypoint {
-                        position,
-                        name: String::new(),
-                    });
+                    self.export_dialog.open_waypoint(position);
                     self.text_input.start();
                 }
                 self.dirty = true;

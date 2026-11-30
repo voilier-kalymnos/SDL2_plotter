@@ -35,6 +35,7 @@ impl Session {
             ExportKind::Route => self.route.export_gpx(&path),
             ExportKind::Track => self.track.export_gpx(&path),
             ExportKind::Waypoints => self.waypoints.export_gpx(&path),
+            ExportKind::Waypoint => return Err("Waypoint export is not supported here".to_string()),
         };
         result.map(|()| path).map_err(|error| error.to_string())
     }

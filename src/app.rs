@@ -39,11 +39,6 @@ const LONG_CLICK: Duration = Duration::from_millis(500);
 const MOVE_TOLERANCE: i32 = 5;
 const DIAGNOSTICS_INTERVAL: Duration = Duration::from_secs(10);
 
-struct PendingWaypoint {
-    position: (f64, f64),
-    name: String,
-}
-
 #[derive(Debug)]
 enum Mouse {
     Hand,
@@ -86,7 +81,6 @@ pub(crate) struct Plotter<'ttf> {
     /// The details window of the AIS target tapped.
     ais_info: ais_info::AisInfoView<'ttf>,
     thumbnails: mbtiles_renderer::Thumbnails,
-    pending_waypoint: Option<PendingWaypoint>,
     text_input: sdl2::keyboard::TextInputUtil,
     mouse: Mouse,
     /// The live-data source's channels.
@@ -297,7 +291,6 @@ impl<'ttf> Plotter<'ttf> {
             centre_button: centre_button::CentreButtonView::new(width, height),
             ais_info,
             thumbnails: mbtiles_renderer::Thumbnails::new(),
-            pending_waypoint: None,
             text_input,
             mouse: Mouse::Hand,
             live,
@@ -565,9 +558,30 @@ impl<'ttf> Plotter<'ttf> {
         let Some(kind) = self.export_dialog.kind() else {
             return;
         };
-        match self.session.export_named(kind, self.export_dialog.name()) {
-            Ok(path) => {
+        let result = match kind {
+            ExportKind::Waypoint => {
+                let name = self.export_dialog.name().trim();
+                if name.is_empty() {
+                    Err("Name cannot be empty".to_string())
+                } else if let Some(position) = self.export_dialog.waypoint_position() {
+                    self.session.name_waypoint(position, name);
+                    Ok(None)
+                } else {
+                    Err("Waypoint position is missing".to_string())
+                }
+            }
+            _ => self
+                .session
+                .export_named(kind, self.export_dialog.name())
+                .map(Some),
+        };
+        match result {
+            Ok(Some(path)) => {
                 crate::diagnostics::record("INFO", format!("Export GPX: {}", path.display()));
+                self.export_dialog.close();
+                self.text_input.stop();
+            }
+            Ok(None) => {
                 self.export_dialog.close();
                 self.text_input.stop();
             }

@@ -227,14 +227,6 @@ impl Plotter<'_> {
     }
 
     pub(super) fn display_buttombar(&mut self, screen: &mut Screen<'_>, chart: &str) {
-        if let Some(pending) = &self.pending_waypoint {
-            let message_left = format!("Nom du waypoint : {}", pending.name);
-            let message_right = "Entrée : valider | Échap : annuler";
-            self.buttombar
-                .show(&mut screen.canvas, &message_left, "", message_right);
-            return;
-        }
-
         let navigation = if self.session.state.goto {
             self.session
                 .route

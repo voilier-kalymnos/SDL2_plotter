@@ -18,14 +18,39 @@ pub(super) enum ExportKind {
     Route,
     Track,
     Waypoints,
+    Waypoint,
 }
 
 impl ExportKind {
-    fn label(self) -> &'static str {
+    fn title(self) -> &'static str {
         match self {
-            Self::Route => "route",
-            Self::Track => "track",
-            Self::Waypoints => "waypoints",
+            Self::Route => "Export route",
+            Self::Track => "Export track",
+            Self::Waypoints => "Export waypoints",
+            Self::Waypoint => "Name waypoint",
+        }
+    }
+
+    fn field_label(self) -> &'static str {
+        match self {
+            Self::Waypoint => "Waypoint name",
+            _ => "File name",
+        }
+    }
+
+    fn hint(self) -> &'static str {
+        match self {
+            Self::Waypoint => "Enter a name for this waypoint",
+            Self::Route | Self::Track | Self::Waypoints => {
+                "Saved in export/ with the .gpx extension"
+            }
+        }
+    }
+
+    fn submit_label(self) -> &'static str {
+        match self {
+            Self::Waypoint => "Save",
+            _ => "Export",
         }
     }
 }
@@ -43,6 +68,7 @@ pub(super) struct ExportDialog<'ttf> {
     kind: Option<ExportKind>,
     name: String,
     error: Option<String>,
+    waypoint_position: Option<(f64, f64)>,
     cursor_visible: bool,
     last_cursor_toggle: Instant,
 }
@@ -61,6 +87,7 @@ impl<'ttf> ExportDialog<'ttf> {
             kind: None,
             name: String::new(),
             error: None,
+            waypoint_position: None,
             cursor_visible: true,
             last_cursor_toggle: Instant::now(),
         })
@@ -74,13 +101,20 @@ impl<'ttf> ExportDialog<'ttf> {
         self.kind = Some(kind);
         self.name.clear();
         self.error = None;
+        self.waypoint_position = None;
         self.cursor_visible = true;
         self.last_cursor_toggle = Instant::now();
+    }
+
+    pub(super) fn open_waypoint(&mut self, position: (f64, f64)) {
+        self.open(ExportKind::Waypoint);
+        self.waypoint_position = Some(position);
     }
 
     pub(super) fn close(&mut self) {
         self.kind = None;
         self.error = None;
+        self.waypoint_position = None;
     }
 
     pub(super) fn is_open(&self) -> bool {
@@ -95,6 +129,9 @@ impl<'ttf> ExportDialog<'ttf> {
         self.kind
     }
 
+    pub(super) fn waypoint_position(&self) -> Option<(f64, f64)> {
+        self.waypoint_position
+    }
     pub(super) fn input(&mut self, text: &str) {
         for character in text.chars().filter(|character| !character.is_control()) {
             if self.name.chars().count() >= 64 {
@@ -152,7 +189,7 @@ impl<'ttf> ExportDialog<'ttf> {
         draw_text(
             canvas,
             &self.font,
-            &format!("Export {kind:?}"),
+            kind.title(),
             Rect::new(panel.x, panel.y + 18, panel.width(), 28),
             TextAlign::Centered,
             Color::WHITE,
@@ -160,7 +197,7 @@ impl<'ttf> ExportDialog<'ttf> {
         draw_text(
             canvas,
             &self.font,
-            "File name",
+            kind.field_label(),
             Rect::new(panel.x + 20, panel.y + 62, 120, 32),
             TextAlign::Left,
             Color::RGB(235, 235, 235),
@@ -194,11 +231,10 @@ impl<'ttf> ExportDialog<'ttf> {
                 Point::new(cursor_x, field.bottom() - 8),
             )?;
         }
-        let hint = format!("Exported to export/ as {}-name.gpx", kind.label());
         draw_text(
             canvas,
             &self.font,
-            &hint,
+            kind.hint(),
             Rect::new(panel.x + 20, panel.y + 108, panel.width() - 40, 28),
             TextAlign::Left,
             Color::RGB(190, 195, 205),
@@ -231,7 +267,7 @@ impl<'ttf> ExportDialog<'ttf> {
         draw_text(
             canvas,
             &self.font,
-            "Export",
+            kind.submit_label(),
             export,
             TextAlign::Centered,
             Color::WHITE,
