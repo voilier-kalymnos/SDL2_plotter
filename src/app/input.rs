@@ -10,6 +10,7 @@ use sdl2::rect::Point;
 use std::time::{Duration, Instant};
 
 use super::chart_manager::{kind_tap, Cell, ChartEdit, Hit, KindTap};
+use super::export_dialog::ExportDialogResult;
 use super::gesture::Gesture;
 use super::tools::{ClickRequest, Target};
 use super::{AppAction, Mouse, PendingWaypoint, Plotter};
@@ -273,6 +274,46 @@ impl Plotter<'_> {
                 }
                 _ => {}
             }
+            return Ok(());
+        }
+        if self.export_dialog.is_open() {
+            match event {
+                Event::TextInput { text, .. } => self.export_dialog.input(&text),
+                Event::KeyDown {
+                    keycode: Some(sdl2::keyboard::Keycode::Backspace),
+                    repeat: false,
+                    ..
+                } => self.export_dialog.backspace(),
+                Event::KeyDown {
+                    keycode: Some(sdl2::keyboard::Keycode::Escape),
+                    repeat: false,
+                    ..
+                } => {
+                    self.export_dialog.close();
+                    self.text_input.stop();
+                }
+                Event::KeyDown {
+                    keycode:
+                        Some(sdl2::keyboard::Keycode::Return | sdl2::keyboard::Keycode::KpEnter),
+                    repeat: false,
+                    ..
+                } => self.submit_export(),
+                Event::MouseButtonUp {
+                    mouse_btn: sdl2::mouse::MouseButton::Left,
+                    x,
+                    y,
+                    ..
+                } => match self.export_dialog.handle_click(x, y) {
+                    Some(ExportDialogResult::Cancel) => {
+                        self.export_dialog.close();
+                        self.text_input.stop();
+                    }
+                    Some(ExportDialogResult::Submit) => self.submit_export(),
+                    None => {}
+                },
+                _ => {}
+            }
+            self.dirty = true;
             return Ok(());
         }
 

@@ -18,6 +18,7 @@ mod ais_info;
 mod centre_button;
 mod chart_manager;
 mod confirm_dialog;
+mod export_dialog;
 mod gesture;
 mod input;
 mod photo_button;
@@ -28,6 +29,7 @@ mod tools;
 pub(crate) use crate::action::AppAction;
 
 use confirm_dialog::ConfirmAction;
+use export_dialog::{ExportDialog, ExportKind};
 use gesture::GestureRecognizer;
 use session::Session;
 use tools::Target;
@@ -75,6 +77,7 @@ pub(crate) struct Plotter<'ttf> {
     topbar: topbar::Topbar<'ttf>,
     buttombar: buttombar::Buttombar<'ttf>,
     confirm_dialog: confirm_dialog::ConfirmDialog<'ttf>,
+    export_dialog: ExportDialog<'ttf>,
     chart_manager: chart_manager::ChartManager<'ttf>,
     /// The photo button and the thumbnails it shows.
     photo_button: photo_button::PhotoButtonView<'ttf>,
@@ -235,6 +238,8 @@ impl<'ttf> Plotter<'ttf> {
         let confirm_dialog =
             confirm_dialog::ConfirmDialog::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
+        let export_dialog = ExportDialog::new(ttf_context, width, height, &config.fonts)
+            .map_err(anyhow::Error::msg)?;
         let chart_manager =
             chart_manager::ChartManager::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
@@ -286,6 +291,7 @@ impl<'ttf> Plotter<'ttf> {
             topbar,
             buttombar,
             confirm_dialog,
+            export_dialog,
             chart_manager,
             photo_button,
             centre_button: centre_button::CentreButtonView::new(width, height),
@@ -351,6 +357,7 @@ impl<'ttf> Plotter<'ttf> {
         self.topbar.resize(width);
         self.buttombar.resize(width, height);
         self.confirm_dialog.resize(width, height);
+        self.export_dialog.resize(width, height);
         self.chart_manager.resize(width, height);
         self.photo_button.resize(height);
         self.centre_button.resize(width, height);
@@ -484,6 +491,9 @@ impl<'ttf> Plotter<'ttf> {
         if self.session.expire_ais(now) {
             self.dirty = true;
         }
+        if self.export_dialog.tick(now) {
+            self.dirty = true;
+        }
         self.sound_collision_alarm(now);
         if self.session.renderer.advance_zoom_animation() {
             self.dirty = true;
@@ -537,8 +547,31 @@ impl<'ttf> Plotter<'ttf> {
             self.chart_manager.open();
             self.session.highlight = None;
             self.topbar.close();
+        } else if let Some(kind) = match action {
+            AppAction::ExportRouteGpx => Some(ExportKind::Route),
+            AppAction::ExportTrackGpx => Some(ExportKind::Track),
+            AppAction::ExportWaypointsGpx => Some(ExportKind::Waypoints),
+            _ => None,
+        } {
+            self.export_dialog.open(kind);
+            self.text_input.start();
         } else {
             self.session.execute_action(action);
+        }
+        self.dirty = true;
+    }
+
+    fn submit_export(&mut self) {
+        let Some(kind) = self.export_dialog.kind() else {
+            return;
+        };
+        match self.session.export_named(kind, self.export_dialog.name()) {
+            Ok(path) => {
+                crate::diagnostics::record("INFO", format!("Export GPX: {}", path.display()));
+                self.export_dialog.close();
+                self.text_input.stop();
+            }
+            Err(error) => self.export_dialog.set_error(error),
         }
         self.dirty = true;
     }

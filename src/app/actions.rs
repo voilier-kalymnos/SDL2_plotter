@@ -1,12 +1,44 @@
 use chrono::Local;
 
 use super::confirm_dialog::ConfirmAction;
+use super::export_dialog::ExportKind;
 use super::session::Session;
 use super::AppAction;
 use crate::catalogue::Role;
 use crate::Mode;
 
 impl Session {
+    pub(super) fn export_named(
+        &self,
+        kind: ExportKind,
+        name: &str,
+    ) -> Result<std::path::PathBuf, String> {
+        let name = name.trim();
+        if name.is_empty()
+            || name == "."
+            || name == ".."
+            || name.contains('/')
+            || name.contains('\\')
+        {
+            return Err("Invalid file name".to_string());
+        }
+        let file_name = if name.to_ascii_lowercase().ends_with(".gpx") {
+            name.to_string()
+        } else {
+            format!("{name}.gpx")
+        };
+        let path = self.export_dir.join(file_name);
+        if path.exists() {
+            return Err("File already exists".to_string());
+        }
+        let result = match kind {
+            ExportKind::Route => self.route.export_gpx(&path),
+            ExportKind::Track => self.track.export_gpx(&path),
+            ExportKind::Waypoints => self.waypoints.export_gpx(&path),
+        };
+        result.map(|()| path).map_err(|error| error.to_string())
+    }
+
     pub(super) fn execute_action(&mut self, action: AppAction) {
         crate::diagnostics::record("DEBUG", format!("Action: {}", action.name()));
 
@@ -1064,6 +1096,28 @@ mod tests {
         assert_eq!(exports.len(), 1, "{exports:?}");
         let contents = std::fs::read_to_string(&exports[0]).unwrap();
         assert!(contents.contains("<wpt") && contents.contains("Mooring"));
+        fx.finish();
+    }
+
+    #[test]
+    fn named_export_adds_gpx_and_rejects_paths_or_overwrites() {
+        let mut fx = session(&[2]);
+        fx.session.waypoints.add((1.0, 2.0), "Mooring".to_string());
+
+        let path = fx
+            .session
+            .export_named(ExportKind::Waypoints, "my-trip")
+            .unwrap();
+        assert_eq!(path.file_name().unwrap(), "my-trip.gpx");
+        assert!(path.exists());
+        assert!(fx
+            .session
+            .export_named(ExportKind::Waypoints, "my-trip")
+            .is_err());
+        assert!(fx
+            .session
+            .export_named(ExportKind::Waypoints, "../outside")
+            .is_err());
         fx.finish();
     }
 

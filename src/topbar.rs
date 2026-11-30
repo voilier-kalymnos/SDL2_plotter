@@ -69,38 +69,38 @@ impl MenuBar {
             Menu {
                 title: "Route",
                 entries: vec![
-                    entry("Clear Route", AppAction::ClearRoute),
-                    entry("Export Route GPX", AppAction::ExportRouteGpx),
+                    entry("Clear", AppAction::ClearRoute),
+                    entry("Export GPX", AppAction::ExportRouteGpx),
                     entry("From Boat", AppAction::ToggleGoto),
                     entry("Previous Wp", AppAction::PreviousWaypoint),
                     entry("Next Wp", AppAction::NextWaypoint),
-                    entry("Show Route", AppAction::ShowRoute),
-                    entry("Hide Route", AppAction::HideRoute),
+                    entry("Show", AppAction::ShowRoute),
+                    entry("Hide", AppAction::HideRoute),
                 ],
             },
             Menu {
                 title: "Track",
                 entries: vec![
-                    entry("Clear Track", AppAction::ClearTrack),
-                    entry("Export Track GPX", AppAction::ExportTrackGpx),
-                    entry("Show Track", AppAction::ShowTrack),
-                    entry("Hide Track", AppAction::HideTrack),
+                    entry("Clear", AppAction::ClearTrack),
+                    entry("Export GPX", AppAction::ExportTrackGpx),
+                    entry("Show", AppAction::ShowTrack),
+                    entry("Hide", AppAction::HideTrack),
                 ],
             },
             Menu {
                 title: "Waypoints",
                 entries: vec![
-                    entry("Clear Waypoint", AppAction::ClearWaypoints),
-                    entry("Export Waypoints GPX", AppAction::ExportWaypointsGpx),
-                    entry("Show Waypoint", AppAction::ShowWaypoints),
-                    entry("Hide Waypoint", AppAction::HideWaypoints),
+                    entry("Clear", AppAction::ClearWaypoints),
+                    entry("Export GPX", AppAction::ExportWaypointsGpx),
+                    entry("Show", AppAction::ShowWaypoints),
+                    entry("Hide", AppAction::HideWaypoints),
                 ],
             },
             Menu {
                 title: "AIS",
                 entries: vec![
-                    entry("Show Ais", AppAction::ShowAis),
-                    entry("Hide Ais", AppAction::HideAis),
+                    entry("Show", AppAction::ShowAis),
+                    entry("Hide", AppAction::HideAis),
                 ],
             },
             Menu {
