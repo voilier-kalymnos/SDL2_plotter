@@ -196,7 +196,7 @@ impl Session {
         }
     }
 
-    fn save_waypoints(&self) {
+    pub(super) fn save_waypoints(&self) {
         if let Err(error) = self.waypoints.save() {
             crate::diagnostics::record(
                 "ERROR",

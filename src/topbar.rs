@@ -72,9 +72,9 @@ impl MenuBar {
                     entry("Clear", AppAction::ClearRoute),
                     entry("Export GPX", AppAction::ExportRouteGpx),
                     entry("Import GPX", AppAction::ImportRouteGpx),
-                    entry("From Boat", AppAction::ToggleGoto),
-                    entry("Previous Wp", AppAction::PreviousWaypoint),
-                    entry("Next Wp", AppAction::NextWaypoint),
+                    entry("From Boat (b)", AppAction::ToggleGoto),
+                    entry("Previous Wp (p)", AppAction::PreviousWaypoint),
+                    entry("Next Wp (n)", AppAction::NextWaypoint),
                     entry("Show", AppAction::ShowRoute),
                     entry("Hide", AppAction::HideRoute),
                 ],
@@ -95,6 +95,7 @@ impl MenuBar {
                     entry("Clear", AppAction::ClearWaypoints),
                     entry("Export GPX", AppAction::ExportWaypointsGpx),
                     entry("Import GPX", AppAction::ImportWaypointsGpx),
+                    entry("Add at boat (w)", AppAction::AddWaypointAtBoat),
                     entry("Show", AppAction::ShowWaypoints),
                     entry("Hide", AppAction::HideWaypoints),
                 ],
@@ -117,17 +118,17 @@ impl MenuBar {
             Menu {
                 title: "Orientation",
                 entries: vec![
-                    entry("North Up", AppAction::SetCourseUp(false)),
-                    entry("Course Up", AppAction::SetCourseUp(true)),
-                    entry("Heading Up", AppAction::SetHeadingUp),
+                    entry("North Up (Ctrl+N)", AppAction::SetCourseUp(false)),
+                    entry("Course Up (Ctrl+C)", AppAction::SetCourseUp(true)),
+                    entry("Heading Up (Ctrl+H)", AppAction::SetHeadingUp),
                     entry("Magnetic bearings", AppAction::ToggleMagnetic),
                 ],
             },
             Menu {
                 title: "Follow",
                 entries: vec![
-                    entry("On", AppAction::FollowOn),
-                    entry("Off", AppAction::FollowOff),
+                    entry("On (f)", AppAction::FollowOn),
+                    entry("Off (f)", AppAction::FollowOff),
                 ],
             },
         ];

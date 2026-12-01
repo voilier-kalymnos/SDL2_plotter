@@ -37,6 +37,7 @@ impl Session {
         &self,
         kind: ExportKind,
         name: &str,
+        overwrite: bool,
     ) -> Result<std::path::PathBuf, String> {
         let name = name.trim();
         if name.is_empty()
@@ -53,7 +54,7 @@ impl Session {
             format!("{name}.gpx")
         };
         let path = self.export_dir.join(file_name);
-        if path.exists() {
+        if path.exists() && !overwrite {
             return Err("File already exists".to_string());
         }
         let result = match kind {
@@ -189,6 +190,23 @@ impl Session {
             AppAction::ImportRouteGpx
             | AppAction::ImportTrackGpx
             | AppAction::ImportWaypointsGpx => {}
+            AppAction::AddWaypointAtBoat => {
+                if !self.boat.position_valid {
+                    crate::diagnostics::record(
+                        "INFO",
+                        "Impossible d'ajouter un waypoint: position du bateau indisponible",
+                    );
+                } else {
+                    let position = self.boat.position();
+                    let name = format!("Waypoint {}", Local::now().format("%Y-%m-%d_%H-%M-%S"));
+                    self.waypoints.add(position, name.clone());
+                    self.save_waypoints();
+                    crate::diagnostics::record(
+                        "INFO",
+                        format!("Waypoint ajouté à la position du bateau: {name}"),
+                    );
+                }
+            }
             AppAction::Pan(dx, dy) => {
                 if self.following_boat() {
                     // The boat stays the anchor; the drag is an offset from it.
@@ -268,11 +286,14 @@ impl Session {
         self.state.follow && super::session::valid_boat_position(&self.boat)
     }
 
-    /// Unless the boat is the anchor, folds the pan offset into the saved
-    /// position so that whatever changes the zoom keeps the visible centre.
+    /// Keeps the boat centred while following, or folds a pan offset into
+    /// the saved position so that a zoom keeps the visible centre.
     /// A pixel offset is a different distance at each zoom; a position is not.
     fn anchor_on_visible_center(&mut self) {
-        if !self.following_boat() {
+        if self.following_boat() {
+            self.state.position = Some(self.boat.position());
+            self.state.map_offset = (0, 0);
+        } else {
             self.center_map_on_visible_center();
         }
     }
@@ -440,6 +461,29 @@ mod tests {
         let before = visible_centre(&fx.session);
 
         fx.session.execute_action(AppAction::ZoomOut);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        fx.session.renderer.advance_zoom_animation();
+        fx.session.sync_view();
+
+        assert_close(visible_centre(&fx.session), before);
+        assert_eq!(fx.session.state.map_offset, (0, 0));
+        fx.finish();
+    }
+
+    #[test]
+    fn zooming_while_following_keeps_the_boat_at_the_visible_centre() {
+        let mut fx = session(&[2, 3]);
+        fx.session.boat = crate::boat::BoatState {
+            longitude: 10.0,
+            latitude: 20.0,
+            ..valid_boat()
+        };
+        fx.session.state.follow = true;
+        fx.session.state.map_offset = (0, 0);
+        fx.session.sync_view();
+        let before = visible_centre(&fx.session);
+
+        fx.session.execute_action(AppAction::ZoomIn);
         std::thread::sleep(std::time::Duration::from_millis(300));
         fx.session.renderer.advance_zoom_animation();
         fx.session.sync_view();
@@ -1129,23 +1173,44 @@ mod tests {
     }
 
     #[test]
+    fn adding_a_waypoint_at_the_boat_uses_the_current_position_and_timestamp_name() {
+        let mut fx = session(&[2]);
+        fx.session.boat.longitude = 1.0;
+        fx.session.boat.latitude = 2.0;
+        fx.session.boat.position_valid = true;
+        fx.session.boat.fixed_at = Some(std::time::Instant::now());
+
+        fx.session.execute_action(AppAction::AddWaypointAtBoat);
+
+        assert_eq!(fx.session.waypoints.len(), 1);
+        let path = fx.dir.join("waypoint.gpx");
+        fx.session.waypoints.export_gpx(&path).unwrap();
+        let contents = std::fs::read_to_string(path).unwrap();
+        assert!(contents.contains("Waypoint 20") && contents.contains("lat=\"2.000000\""));
+        fx.finish();
+    }
+
+    #[test]
     fn named_export_adds_gpx_and_rejects_paths_or_overwrites() {
         let mut fx = session(&[2]);
         fx.session.waypoints.add((1.0, 2.0), "Mooring".to_string());
 
         let path = fx
             .session
-            .export_named(ExportKind::Waypoints, "my-trip")
+            .export_named(ExportKind::Waypoints, "my-trip", false)
             .unwrap();
         assert_eq!(path.file_name().unwrap(), "my-trip.gpx");
         assert!(path.exists());
         assert!(fx
             .session
-            .export_named(ExportKind::Waypoints, "my-trip")
+            .export_named(ExportKind::Waypoints, "my-trip", false)
             .is_err());
+        fx.session
+            .export_named(ExportKind::Waypoints, "my-trip", true)
+            .unwrap();
         assert!(fx
             .session
-            .export_named(ExportKind::Waypoints, "../outside")
+            .export_named(ExportKind::Waypoints, "../outside", false)
             .is_err());
         fx.finish();
     }

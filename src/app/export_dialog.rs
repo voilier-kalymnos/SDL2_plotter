@@ -68,6 +68,7 @@ pub(super) struct ExportDialog<'ttf> {
     kind: Option<ExportKind>,
     name: String,
     error: Option<String>,
+    overwrite_requested: bool,
     waypoint_position: Option<(f64, f64)>,
     cursor_visible: bool,
     last_cursor_toggle: Instant,
@@ -87,6 +88,7 @@ impl<'ttf> ExportDialog<'ttf> {
             kind: None,
             name: String::new(),
             error: None,
+            overwrite_requested: false,
             waypoint_position: None,
             cursor_visible: true,
             last_cursor_toggle: Instant::now(),
@@ -101,6 +103,7 @@ impl<'ttf> ExportDialog<'ttf> {
         self.kind = Some(kind);
         self.name.clear();
         self.error = None;
+        self.overwrite_requested = false;
         self.waypoint_position = None;
         self.cursor_visible = true;
         self.last_cursor_toggle = Instant::now();
@@ -114,6 +117,7 @@ impl<'ttf> ExportDialog<'ttf> {
     pub(super) fn close(&mut self) {
         self.kind = None;
         self.error = None;
+        self.overwrite_requested = false;
         self.waypoint_position = None;
     }
 
@@ -133,6 +137,7 @@ impl<'ttf> ExportDialog<'ttf> {
         self.waypoint_position
     }
     pub(super) fn input(&mut self, text: &str) {
+        self.overwrite_requested = false;
         for character in text.chars().filter(|character| !character.is_control()) {
             if self.name.chars().count() >= 64 {
                 break;
@@ -143,12 +148,22 @@ impl<'ttf> ExportDialog<'ttf> {
     }
 
     pub(super) fn backspace(&mut self) {
+        self.overwrite_requested = false;
         self.name.pop();
         self.error = None;
     }
 
     pub(super) fn set_error(&mut self, error: String) {
         self.error = Some(error);
+    }
+
+    pub(super) fn request_overwrite(&mut self) {
+        self.overwrite_requested = true;
+        self.error = Some("File already exists. Press Overwrite to replace it.".to_string());
+    }
+
+    pub(super) fn overwrite_requested(&self) -> bool {
+        self.overwrite_requested
     }
 
     pub(super) fn tick(&mut self, now: Instant) -> bool {
@@ -267,7 +282,11 @@ impl<'ttf> ExportDialog<'ttf> {
         draw_text(
             canvas,
             &self.font,
-            kind.submit_label(),
+            if self.overwrite_requested {
+                "Overwrite"
+            } else {
+                kind.submit_label()
+            },
             export,
             TextAlign::Centered,
             Color::WHITE,

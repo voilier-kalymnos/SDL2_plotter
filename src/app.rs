@@ -584,10 +584,17 @@ impl<'ttf> Plotter<'ttf> {
                     Err("Waypoint position is missing".to_string())
                 }
             }
-            _ => self
-                .session
-                .export_named(kind, self.export_dialog.name())
-                .map(Some),
+            _ => {
+                let result = self.session.export_named(
+                    kind,
+                    self.export_dialog.name(),
+                    self.export_dialog.overwrite_requested(),
+                );
+                if matches!(result, Err(ref error) if error == "File already exists") {
+                    self.export_dialog.request_overwrite();
+                }
+                result.map(Some)
+            }
         };
         match result {
             Ok(Some(path)) => {

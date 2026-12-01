@@ -126,6 +126,7 @@ impl Plotter<'_> {
         } = event
         {
             let fast = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
+            let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
             let distance = if fast { 1000 } else { 100 };
             let action = match *keycode {
                 sdl2::keyboard::Keycode::Escape if self.session.selected_ais.is_some() => {
@@ -151,10 +152,15 @@ impl Plotter<'_> {
                 sdl2::keyboard::Keycode::F => Some(AppAction::ToggleFollow),
                 sdl2::keyboard::Keycode::L => Some(AppAction::ToggleLock),
                 sdl2::keyboard::Keycode::I => Some(AppAction::NextPhoto),
+                sdl2::keyboard::Keycode::C if ctrl => Some(AppAction::SetCourseUp(true)),
                 sdl2::keyboard::Keycode::C => Some(AppAction::OpenChartManager),
                 sdl2::keyboard::Keycode::Tab => Some(AppAction::CycleMode),
                 sdl2::keyboard::Keycode::P => Some(AppAction::PreviousWaypoint),
+                sdl2::keyboard::Keycode::N if ctrl => Some(AppAction::SetCourseUp(false)),
                 sdl2::keyboard::Keycode::N => Some(AppAction::NextWaypoint),
+                sdl2::keyboard::Keycode::W => Some(AppAction::AddWaypointAtBoat),
+                sdl2::keyboard::Keycode::B => Some(AppAction::ToggleGoto),
+                sdl2::keyboard::Keycode::H if ctrl => Some(AppAction::SetHeadingUp),
                 _ => None,
             };
             if let Some(action) = action {
