@@ -20,6 +20,7 @@ mod chart_manager;
 mod confirm_dialog;
 mod export_dialog;
 mod gesture;
+mod import_dialog;
 mod input;
 mod photo_button;
 mod render;
@@ -31,6 +32,7 @@ pub(crate) use crate::action::AppAction;
 use confirm_dialog::ConfirmAction;
 use export_dialog::{ExportDialog, ExportKind};
 use gesture::GestureRecognizer;
+use import_dialog::{ImportDialog, ImportKind};
 use session::Session;
 use tools::Target;
 
@@ -73,6 +75,7 @@ pub(crate) struct Plotter<'ttf> {
     buttombar: buttombar::Buttombar<'ttf>,
     confirm_dialog: confirm_dialog::ConfirmDialog<'ttf>,
     export_dialog: ExportDialog<'ttf>,
+    import_dialog: ImportDialog<'ttf>,
     chart_manager: chart_manager::ChartManager<'ttf>,
     /// The photo button and the thumbnails it shows.
     photo_button: photo_button::PhotoButtonView<'ttf>,
@@ -234,6 +237,8 @@ impl<'ttf> Plotter<'ttf> {
                 .map_err(anyhow::Error::msg)?;
         let export_dialog = ExportDialog::new(ttf_context, width, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
+        let import_dialog = ImportDialog::new(ttf_context, width, height, &config.fonts)
+            .map_err(anyhow::Error::msg)?;
         let chart_manager =
             chart_manager::ChartManager::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
@@ -286,6 +291,7 @@ impl<'ttf> Plotter<'ttf> {
             buttombar,
             confirm_dialog,
             export_dialog,
+            import_dialog,
             chart_manager,
             photo_button,
             centre_button: centre_button::CentreButtonView::new(width, height),
@@ -351,6 +357,7 @@ impl<'ttf> Plotter<'ttf> {
         self.buttombar.resize(width, height);
         self.confirm_dialog.resize(width, height);
         self.export_dialog.resize(width, height);
+        self.import_dialog.resize(width, height);
         self.chart_manager.resize(width, height);
         self.photo_button.resize(height);
         self.centre_button.resize(width, height);
@@ -548,6 +555,13 @@ impl<'ttf> Plotter<'ttf> {
         } {
             self.export_dialog.open(kind);
             self.text_input.start();
+        } else if let Some(kind) = match action {
+            AppAction::ImportRouteGpx => Some(ImportKind::Route),
+            AppAction::ImportTrackGpx => Some(ImportKind::Track),
+            AppAction::ImportWaypointsGpx => Some(ImportKind::Waypoints),
+            _ => None,
+        } {
+            self.import_dialog.open(kind, &self.session.export_dir);
         } else {
             self.session.execute_action(action);
         }
@@ -586,6 +600,22 @@ impl<'ttf> Plotter<'ttf> {
                 self.text_input.stop();
             }
             Err(error) => self.export_dialog.set_error(error),
+        }
+        self.dirty = true;
+    }
+
+    fn submit_import(&mut self) {
+        let Some(path) = self.import_dialog.selected_path().map(PathBuf::from) else {
+            self.import_dialog
+                .set_error("Select a GPX file".to_string());
+            return;
+        };
+        let Some(kind) = self.import_dialog.kind() else {
+            return;
+        };
+        match self.session.import_gpx(kind, &path) {
+            Ok(()) => self.import_dialog.close(),
+            Err(error) => self.import_dialog.set_error(error),
         }
         self.dirty = true;
     }

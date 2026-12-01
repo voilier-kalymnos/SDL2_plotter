@@ -138,6 +138,12 @@ impl Route {
         self.calc_route();
     }
 
+    pub fn replace(&mut self, points: impl IntoIterator<Item = (f64, f64)>) -> io::Result<()> {
+        self.track = points.into_iter().collect();
+        self.calc_route();
+        self.save()
+    }
+
     pub fn insert(&mut self, i: usize, longitude: f64, latitude: f64) {
         self.track.insert(i + 1, (longitude, latitude));
         self.calc_route();

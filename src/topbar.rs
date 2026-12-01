@@ -71,6 +71,7 @@ impl MenuBar {
                 entries: vec![
                     entry("Clear", AppAction::ClearRoute),
                     entry("Export GPX", AppAction::ExportRouteGpx),
+                    entry("Import GPX", AppAction::ImportRouteGpx),
                     entry("From Boat", AppAction::ToggleGoto),
                     entry("Previous Wp", AppAction::PreviousWaypoint),
                     entry("Next Wp", AppAction::NextWaypoint),
@@ -83,6 +84,7 @@ impl MenuBar {
                 entries: vec![
                     entry("Clear", AppAction::ClearTrack),
                     entry("Export GPX", AppAction::ExportTrackGpx),
+                    entry("Import GPX", AppAction::ImportTrackGpx),
                     entry("Show", AppAction::ShowTrack),
                     entry("Hide", AppAction::HideTrack),
                 ],
@@ -92,6 +94,7 @@ impl MenuBar {
                 entries: vec![
                     entry("Clear", AppAction::ClearWaypoints),
                     entry("Export GPX", AppAction::ExportWaypointsGpx),
+                    entry("Import GPX", AppAction::ImportWaypointsGpx),
                     entry("Show", AppAction::ShowWaypoints),
                     entry("Hide", AppAction::HideWaypoints),
                 ],

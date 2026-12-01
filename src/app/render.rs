@@ -205,6 +205,11 @@ impl Plotter<'_> {
                 .show(&mut screen.canvas)
                 .map_err(anyhow::Error::msg)?;
         }
+        if self.import_dialog.is_open() {
+            self.import_dialog
+                .show(&mut screen.canvas)
+                .map_err(anyhow::Error::msg)?;
+        }
         if self.chart_manager.is_open() {
             self.chart_manager
                 .show(&mut screen.canvas, &self.session.catalogue);

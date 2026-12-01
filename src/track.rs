@@ -208,6 +208,14 @@ impl Track {
         true
     }
 
+    pub fn replace(&mut self, positions: impl IntoIterator<Item = (f64, f64)>, now: Instant) {
+        self.reset();
+        for position in positions {
+            self.add(position);
+        }
+        self.checkpoint(now);
+    }
+
     /// The track as one polyline in normalised coordinates, extended to the
     /// boat so the line reaches the marker. `None` while the track is empty.
     pub fn shape(&self, boat: Option<(f64, f64)>) -> Option<Shape> {

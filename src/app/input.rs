@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use super::chart_manager::{kind_tap, Cell, ChartEdit, Hit, KindTap};
 use super::export_dialog::ExportDialogResult;
 use super::gesture::Gesture;
+use super::import_dialog::ImportDialogResult;
 use super::tools::{ClickRequest, Target};
 use super::{AppAction, Mouse, Plotter};
 use crate::screen::Screen;
@@ -251,6 +252,32 @@ impl Plotter<'_> {
                         self.text_input.stop();
                     }
                     Some(ExportDialogResult::Submit) => self.submit_export(),
+                    None => {}
+                },
+                _ => {}
+            }
+            self.dirty = true;
+            return Ok(());
+        }
+        if self.import_dialog.is_open() {
+            match event {
+                Event::KeyDown {
+                    keycode: Some(keycode),
+                    repeat: false,
+                    ..
+                } => match self.import_dialog.key(keycode) {
+                    Some(ImportDialogResult::Cancel) => self.import_dialog.close(),
+                    Some(ImportDialogResult::Submit) => self.submit_import(),
+                    None => {}
+                },
+                Event::MouseButtonUp {
+                    mouse_btn: sdl2::mouse::MouseButton::Left,
+                    x,
+                    y,
+                    ..
+                } => match self.import_dialog.handle_click(x, y) {
+                    Some(ImportDialogResult::Cancel) => self.import_dialog.close(),
+                    Some(ImportDialogResult::Submit) => self.submit_import(),
                     None => {}
                 },
                 _ => {}

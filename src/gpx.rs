@@ -109,6 +109,53 @@ pub fn load_points(path: &Path) -> io::Result<Vec<(f64, f64)>> {
     read_points(&std::fs::read_to_string(path)?)
 }
 
+pub fn read_waypoints(text: &str) -> io::Result<Vec<(String, (f64, f64))>> {
+    let mut waypoints = Vec::new();
+    for chunk in text.split("<wpt").skip(1) {
+        let tag_end = chunk
+            .find('>')
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "balise GPX invalide"))?;
+        let tag = &chunk[..tag_end];
+        let lat = attribute(tag, "lat").ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "latitude waypoint manquante ou invalide",
+            )
+        })?;
+        let lon = attribute(tag, "lon").ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "longitude waypoint manquante ou invalide",
+            )
+        })?;
+        if !crate::geo_data::valid_position((lon, lat)) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("position waypoint hors limites: lat={lat}, lon={lon}"),
+            ));
+        }
+        let body = &chunk[tag_end + 1..];
+        let name = body
+            .split_once("<name>")
+            .and_then(|(_, rest)| rest.split_once("</name>").map(|(name, _)| unescape(name)))
+            .unwrap_or_default();
+        waypoints.push((name, (lon, lat)));
+    }
+    Ok(waypoints)
+}
+
+pub fn load_waypoints(path: &Path) -> io::Result<Vec<(String, (f64, f64))>> {
+    read_waypoints(&std::fs::read_to_string(path)?)
+}
+
+fn unescape(text: &str) -> String {
+    text.replace("&apos;", "'")
+        .replace("&quot;", "\"")
+        .replace("&gt;", ">")
+        .replace("&lt;", "<")
+        .replace("&amp;", "&")
+}
+
 fn is_point_tag(tag: &str) -> bool {
     ["trkpt", "rtept", "wpt"].iter().any(|name| {
         tag.strip_prefix(name)

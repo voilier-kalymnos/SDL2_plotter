@@ -91,6 +91,16 @@ impl Waypoints {
         });
     }
 
+    pub fn merge(
+        &mut self,
+        waypoints: impl IntoIterator<Item = (String, (f64, f64))>,
+    ) -> io::Result<()> {
+        for (name, position) in waypoints {
+            self.add(position, name);
+        }
+        self.save()
+    }
+
     pub fn modify(&mut self, i: usize, pos: (f64, f64)) {
         let (longitude, latitude) = pos;
         if let Some(waypoint) = self.waypoints.get_mut(i) {

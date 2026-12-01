@@ -2,12 +2,37 @@ use chrono::Local;
 
 use super::confirm_dialog::ConfirmAction;
 use super::export_dialog::ExportKind;
+use super::import_dialog::ImportKind;
 use super::session::Session;
 use super::AppAction;
 use crate::catalogue::Role;
 use crate::Mode;
 
 impl Session {
+    pub(super) fn import_gpx(
+        &mut self,
+        kind: ImportKind,
+        path: &std::path::Path,
+    ) -> Result<(), String> {
+        match kind {
+            ImportKind::Route => self
+                .route
+                .replace(crate::gpx::load_points(path).map_err(|error| error.to_string())?)
+                .map_err(|error| error.to_string())?,
+            ImportKind::Track => {
+                let points = crate::gpx::load_points(path).map_err(|error| error.to_string())?;
+                self.track.replace(points, std::time::Instant::now());
+                self.track.save().map_err(|error| error.to_string())?;
+            }
+            ImportKind::Waypoints => self
+                .waypoints
+                .merge(crate::gpx::load_waypoints(path).map_err(|error| error.to_string())?)
+                .map_err(|error| error.to_string())?,
+        }
+        self.sync_view();
+        Ok(())
+    }
+
     pub(super) fn export_named(
         &self,
         kind: ExportKind,
@@ -161,6 +186,9 @@ impl Session {
                     }
                 }
             }
+            AppAction::ImportRouteGpx
+            | AppAction::ImportTrackGpx
+            | AppAction::ImportWaypointsGpx => {}
             AppAction::Pan(dx, dy) => {
                 if self.following_boat() {
                     // The boat stays the anchor; the drag is an offset from it.
