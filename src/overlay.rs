@@ -135,13 +135,7 @@ pub fn plan(view: &ChartView, shapes: &[Shape]) -> Vec<Draw> {
                 }
             }
             Shape::Track(norm) => {
-                if norm.len() >= 2 {
-                    draws.push(Draw::Track(
-                        norm.iter()
-                            .map(|&(nx, ny)| view.norm_to_pixel(nx, ny))
-                            .collect(),
-                    ));
-                }
+                draws.extend(track_draws(view, norm));
             }
             Shape::Boat {
                 at,
@@ -252,6 +246,87 @@ pub fn plan(view: &ChartView, shapes: &[Shape]) -> Vec<Draw> {
         }
     }
     draws
+}
+
+fn track_draws(view: &ChartView, norm: &[(f64, f64)]) -> Vec<Draw> {
+    if norm.len() < 2 {
+        return Vec::new();
+    }
+    let (width, height) = view.size();
+    let bounds = (
+        -f64::from(MARKER_MARGIN),
+        -f64::from(MARKER_MARGIN),
+        f64::from(width) + f64::from(MARKER_MARGIN),
+        f64::from(height) + f64::from(MARKER_MARGIN),
+    );
+    let mut draws = Vec::new();
+    let mut run = Vec::new();
+
+    for pair in norm.windows(2) {
+        let start = view.norm_to_pixel(pair[0].0, pair[0].1);
+        let end = view.norm_to_pixel(pair[1].0, pair[1].1);
+        let Some((start, end)) = clip_track_segment(start, end, bounds) else {
+            if run.len() >= 2 {
+                draws.push(Draw::Track(std::mem::take(&mut run)));
+            } else {
+                run.clear();
+            }
+            continue;
+        };
+        if run.last().copied() != Some(start) {
+            run.push(start);
+        }
+        if run.last().copied() != Some(end) {
+            run.push(end);
+        }
+    }
+    if run.len() >= 2 {
+        draws.push(Draw::Track(run));
+    }
+    draws
+}
+
+fn clip_track_segment(
+    start: Point,
+    end: Point,
+    (left, top, right, bottom): (f64, f64, f64, f64),
+) -> Option<(Point, Point)> {
+    let (x0, y0) = (f64::from(start.x), f64::from(start.y));
+    let (x1, y1) = (f64::from(end.x), f64::from(end.y));
+    let dx = x1 - x0;
+    let dy = y1 - y0;
+    let mut t0: f64 = 0.0;
+    let mut t1: f64 = 1.0;
+    for (p, q) in [
+        (-dx, x0 - left),
+        (dx, right - x0),
+        (-dy, y0 - top),
+        (dy, bottom - y0),
+    ] {
+        if p == 0.0 {
+            if q < 0.0 {
+                return None;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                t0 = t0.max(t);
+            } else {
+                t1 = t1.min(t);
+            }
+            if t0 > t1 {
+                return None;
+            }
+        }
+    }
+    let start_x = x0 + t0 * dx;
+    let start_y = y0 + t0 * dy;
+    let end_x = x0 + t1 * dx;
+    let end_y = y0 + t1 * dy;
+    Some((
+        Point::new(start_x.round() as i32, start_y.round() as i32),
+        Point::new(end_x.round() as i32, end_y.round() as i32),
+    ))
 }
 
 /// The colour group of an AIS target, from its ship type: what it is and,
@@ -574,6 +649,18 @@ mod tests {
         assert!(matches!(&draws[0], Draw::Route(points) if points.len() == 2));
         assert!(matches!(&draws[1], Draw::Track(points) if points[0] == Point::new(256, 128)));
         assert!(matches!(draws[2], Draw::Line(..)));
+    }
+
+    #[test]
+    fn tracks_are_clipped_to_the_visible_chart() {
+        let draws = plan(
+            &view(),
+            &[Shape::Track(vec![(0.0, 0.5), (0.5, 0.5), (0.5, 0.5)])],
+        );
+        let Draw::Track(points) = &draws[0] else {
+            panic!("{draws:?}");
+        };
+        assert_eq!(points, &[Point::new(-32, 128), Point::new(256, 128)]);
     }
 
     #[test]

@@ -115,7 +115,11 @@ impl Plotter<'_> {
             .map_err(anyhow::Error::msg)?;
         let chart = self.session.chart_status();
         self.display_buttombar(screen, &chart);
-        if let Some(first) = self.session.collision_risks.first() {
+        if !self.session.state.ais_alarm_enabled {
+            screen
+                .show_collision_alarm("AIS Alarm disable", false)
+                .map_err(anyhow::Error::msg)?;
+        } else if let Some(first) = self.session.collision_risks.first() {
             let risk = self
                 .session
                 .collision_risks

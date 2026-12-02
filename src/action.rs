@@ -43,6 +43,7 @@ pub enum AppAction {
     HideTrack,
     ShowAis,
     HideAis,
+    ToggleAisAlarm,
     /// Course up (true) or north up (false); either ends heading up.
     SetCourseUp(bool),
     /// The chart turns to the boat's heading; north up while there is none.
@@ -90,6 +91,7 @@ impl AppAction {
             Self::HideTrack => "HideTrack",
             Self::ShowAis => "ShowAis",
             Self::HideAis => "HideAis",
+            Self::ToggleAisAlarm => "ToggleAisAlarm",
             Self::SetCourseUp(_) => "SetCourseUp",
             Self::SetHeadingUp => "SetHeadingUp",
             Self::CentreOnBoat => "CentreOnBoat",

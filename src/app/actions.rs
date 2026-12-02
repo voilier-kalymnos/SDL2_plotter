@@ -240,6 +240,10 @@ impl Session {
             AppAction::ShowTrack => self.state.display_track = true,
             AppAction::HideAis => self.state.display_ais = false,
             AppAction::ShowAis => self.state.display_ais = true,
+            AppAction::ToggleAisAlarm => {
+                self.state.ais_alarm_enabled = !self.state.ais_alarm_enabled;
+                self.update_collision_risks();
+            }
             AppAction::SetCourseUp(enabled) => {
                 self.state.course_up = enabled;
                 self.state.heading_up = false;

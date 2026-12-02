@@ -170,6 +170,10 @@ impl ChartView {
             && pixel.y <= self.height as i32 + margin
     }
 
+    pub fn size(self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
     /// A true course as it appears on this (possibly rotated) view.
     pub fn course_to_screen(&self, course: f64) -> f64 {
         course_to_screen(course, self.rotation)

@@ -27,6 +27,8 @@ pub struct State {
     pub display_route: bool,
     pub display_track: bool,
     pub display_ais: bool,
+    #[serde(default = "default_ais_alarm_enabled")]
+    pub ais_alarm_enabled: bool,
     #[serde(default)]
     pub course_up: bool,
     /// Wins over `course_up`; the two are never both set by an action.
@@ -88,6 +90,7 @@ impl State {
             display_route: true,
             display_track: true,
             display_ais: true,
+            ais_alarm_enabled: true,
             course_up: false,
             heading_up: false,
             magnetic: false,
@@ -107,6 +110,10 @@ impl State {
         let json = fs::read_to_string(path)?;
         Ok(serde_json::from_str(&json)?)
     }
+}
+
+fn default_ais_alarm_enabled() -> bool {
+    true
 }
 
 #[cfg(test)]

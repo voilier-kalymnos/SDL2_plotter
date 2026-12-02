@@ -105,6 +105,7 @@ impl MenuBar {
                 entries: vec![
                     entry("Show", AppAction::ShowAis),
                     entry("Hide", AppAction::HideAis),
+                    entry("Enable/disable alarm", AppAction::ToggleAisAlarm),
                 ],
             },
             Menu {

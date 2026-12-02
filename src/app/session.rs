@@ -233,8 +233,8 @@ impl Session {
 
     /// Recomputes `collision_risks` from the boat and the AIS list. With no
     /// valid fix there is no risk to compute.
-    fn update_collision_risks(&mut self) {
-        self.collision_risks = if self.collision_config.enabled {
+    pub(super) fn update_collision_risks(&mut self) {
+        self.collision_risks = if self.collision_config.enabled && self.state.ais_alarm_enabled {
             crate::collision::risks(
                 self.boat,
                 &self.ais_targets,
