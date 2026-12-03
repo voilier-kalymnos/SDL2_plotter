@@ -27,6 +27,8 @@ pub struct State {
     pub display_route: bool,
     pub display_track: bool,
     pub display_ais: bool,
+    #[serde(default)]
+    pub navigation_panel: bool,
     #[serde(default = "default_ais_alarm_enabled")]
     pub ais_alarm_enabled: bool,
     #[serde(default)]
@@ -90,6 +92,7 @@ impl State {
             display_route: true,
             display_track: true,
             display_ais: true,
+            navigation_panel: false,
             ais_alarm_enabled: true,
             course_up: false,
             heading_up: false,

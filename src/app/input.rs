@@ -160,6 +160,7 @@ impl Plotter<'_> {
                 sdl2::keyboard::Keycode::N => Some(AppAction::NextWaypoint),
                 sdl2::keyboard::Keycode::W => Some(AppAction::AddWaypointAtBoat),
                 sdl2::keyboard::Keycode::B => Some(AppAction::ToggleGoto),
+                sdl2::keyboard::Keycode::D => Some(AppAction::ToggleNavigationPanel),
                 sdl2::keyboard::Keycode::H if ctrl => Some(AppAction::SetHeadingUp),
                 _ => None,
             };

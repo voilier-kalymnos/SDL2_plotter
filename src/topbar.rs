@@ -60,7 +60,10 @@ impl MenuBar {
         let menus = vec![
             Menu {
                 title: "App",
-                entries: vec![entry("Exit", AppAction::Quit)],
+                entries: vec![
+                    entry("Navigation panel (d)", AppAction::ToggleNavigationPanel),
+                    entry("Exit", AppAction::Quit),
+                ],
             },
             Menu {
                 title: "Charts",

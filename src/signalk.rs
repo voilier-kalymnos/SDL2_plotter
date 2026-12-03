@@ -205,6 +205,9 @@ impl SignalKClient {
             self.paths.position.as_str(),
             self.paths.course_over_ground.as_str(),
             self.paths.speed_over_ground.as_str(),
+            self.paths.true_wind_speed.as_str(),
+            self.paths.true_wind_speed_max.as_str(),
+            self.paths.true_wind_angle.as_str(),
             self.paths.heading.as_str(),
             self.paths.magnetic_variation.as_str(),
             self.paths.datetime.as_str(),
@@ -319,6 +322,21 @@ fn apply_delta(
                 } else if path == paths.speed_over_ground {
                     if let Some(sog) = val.as_f64().filter(|s| s.is_finite() && *s >= 0.0) {
                         data.speed_over_ground = sog;
+                        summary.self_changed = true;
+                    }
+                } else if path == paths.true_wind_speed {
+                    if let Some(speed) = val.as_f64().filter(|s| s.is_finite() && *s >= 0.0) {
+                        data.true_wind_speed = Some(speed);
+                        summary.self_changed = true;
+                    }
+                } else if path == paths.true_wind_speed_max {
+                    if let Some(speed) = val.as_f64().filter(|s| s.is_finite() && *s >= 0.0) {
+                        data.true_wind_speed_max = Some(speed);
+                        summary.self_changed = true;
+                    }
+                } else if path == paths.true_wind_angle {
+                    if let Some(angle) = val.as_f64().filter(|a| a.is_finite()) {
+                        data.true_wind_angle = Some(angle.rem_euclid(std::f64::consts::TAU));
                         summary.self_changed = true;
                     }
                 } else if path == paths.heading {
@@ -714,6 +732,32 @@ mod tests {
         );
         assert_eq!(boat.fixed_at, Some(t0));
         assert_eq!(boat.course_over_ground, 1.5);
+    }
+
+    #[test]
+    fn own_true_wind_values_are_read_and_normalised() {
+        let paths = SignalKPaths::default();
+        let mut boat = BoatState::default();
+        let delta = json!({"context": "vessels.self", "updates": [{"values": [
+            {"path": "environment.wind.speedTrue", "value": 8.5},
+            {"path": "environment.wind.speedTrue.Max", "value": 12.0},
+            {"path": "environment.wind.angleTrue", "value": -0.5}
+        ]}]});
+
+        let summary = apply_delta(
+            &mut boat,
+            &mut FixGuard::default(),
+            &mut HashMap::new(),
+            &paths,
+            None,
+            &delta,
+            Instant::now(),
+        );
+
+        assert!(summary.self_changed);
+        assert_eq!(boat.true_wind_speed, Some(8.5));
+        assert_eq!(boat.true_wind_speed_max, Some(12.0));
+        assert!((boat.true_wind_angle.unwrap() - (std::f64::consts::TAU - 0.5)).abs() < 1e-12);
     }
 
     #[test]

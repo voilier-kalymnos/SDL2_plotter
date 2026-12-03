@@ -127,6 +127,9 @@ impl Session {
                 self.state.nav_id = self.state.nav_id.saturating_add(1).min(last);
             }
             AppAction::Quit => self.running = false,
+            AppAction::ToggleNavigationPanel => {
+                self.state.navigation_panel = !self.state.navigation_panel;
+            }
             AppAction::ClearTrack => {
                 self.confirmation.request(ConfirmAction::ClearTrack);
             }

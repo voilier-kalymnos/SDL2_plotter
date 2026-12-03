@@ -22,6 +22,7 @@ mod export_dialog;
 mod gesture;
 mod import_dialog;
 mod input;
+mod navigation_panel;
 mod photo_button;
 mod render;
 mod session;
@@ -33,6 +34,7 @@ use confirm_dialog::ConfirmAction;
 use export_dialog::{ExportDialog, ExportKind};
 use gesture::GestureRecognizer;
 use import_dialog::{ImportDialog, ImportKind};
+use navigation_panel::NavigationPanel;
 use session::Session;
 use tools::Target;
 
@@ -76,6 +78,7 @@ pub(crate) struct Plotter<'ttf> {
     confirm_dialog: confirm_dialog::ConfirmDialog<'ttf>,
     export_dialog: ExportDialog<'ttf>,
     import_dialog: ImportDialog<'ttf>,
+    navigation_panel: NavigationPanel<'ttf>,
     chart_manager: chart_manager::ChartManager<'ttf>,
     /// The photo button and the thumbnails it shows.
     photo_button: photo_button::PhotoButtonView<'ttf>,
@@ -239,6 +242,8 @@ impl<'ttf> Plotter<'ttf> {
             .map_err(anyhow::Error::msg)?;
         let import_dialog = ImportDialog::new(ttf_context, width, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
+        let navigation_panel =
+            NavigationPanel::new(ttf_context, &config.fonts).map_err(anyhow::Error::msg)?;
         let chart_manager =
             chart_manager::ChartManager::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
@@ -292,6 +297,7 @@ impl<'ttf> Plotter<'ttf> {
             confirm_dialog,
             export_dialog,
             import_dialog,
+            navigation_panel,
             chart_manager,
             photo_button,
             centre_button: centre_button::CentreButtonView::new(width, height),

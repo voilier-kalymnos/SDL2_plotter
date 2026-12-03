@@ -114,6 +114,7 @@ impl Plotter<'_> {
             .night_layer(NIGHT_OPACITY)
             .map_err(anyhow::Error::msg)?;
         let chart = self.session.chart_status();
+        let route_message = self.navigation_message();
         self.display_buttombar(screen, &chart);
         if !self.session.state.ais_alarm_enabled {
             screen
@@ -140,6 +141,17 @@ impl Plotter<'_> {
             };
             screen
                 .show_collision_alarm(&message, uncertain)
+                .map_err(anyhow::Error::msg)?;
+        }
+        if self.session.state.navigation_panel {
+            self.navigation_panel
+                .show(
+                    &mut screen.canvas,
+                    screen.screen_width,
+                    screen.screen_height,
+                    &self.session.boat,
+                    &route_message,
+                )
                 .map_err(anyhow::Error::msg)?;
         }
         // A failed readback (a lost Direct3D device, for one) costs the
@@ -235,7 +247,7 @@ impl Plotter<'_> {
         }
     }
 
-    pub(super) fn display_buttombar(&mut self, screen: &mut Screen<'_>, chart: &str) {
+    fn navigation_message(&self) -> String {
         let navigation = if self.session.state.goto {
             self.session
                 .route
@@ -243,7 +255,7 @@ impl Plotter<'_> {
         } else {
             None
         };
-        let message_left = match navigation {
+        match navigation {
             Some((dist_wp, bearing_wp, dist_total)) => format!(
                 "From Boat to Next Waypoint :  {:.1} Mn   {} / DTD : {:.1} Mn",
                 dist_wp,
@@ -251,8 +263,10 @@ impl Plotter<'_> {
                 dist_total
             ),
             None => self.session.route.show_route_len(),
-        };
+        }
+    }
 
+    pub(super) fn display_buttombar(&mut self, screen: &mut Screen<'_>, chart: &str) {
         let mut message_right = self.session.motion_text() + " / ";
         message_right += match self.session.mode {
             Mode::EditRoute => "Mode Edit Route",
@@ -277,6 +291,6 @@ impl Plotter<'_> {
             message_right += &crate::magnetic::bar_text(self.session.variation());
         }
         self.buttombar
-            .show(&mut screen.canvas, &message_left, chart, &message_right);
+            .show(&mut screen.canvas, chart, "", &message_right);
     }
 }

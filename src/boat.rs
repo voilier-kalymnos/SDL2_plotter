@@ -20,6 +20,12 @@ pub struct BoatState {
     pub position_valid: bool,
     pub speed_over_ground: f64,
     pub course_over_ground: f64,
+    /// True wind speed in metres per second.
+    pub true_wind_speed: Option<f64>,
+    /// Maximum true wind speed in metres per second.
+    pub true_wind_speed_max: Option<f64>,
+    /// True wind angle in radians, clockwise from the bow.
+    pub true_wind_angle: Option<f64>,
     /// True heading in radians, when a source gives one.
     pub heading: Option<f64>,
     /// When the source last received a valid position. `None` until the
@@ -47,6 +53,9 @@ impl BoatState {
             position_valid: false,
             speed_over_ground: 0.0,
             course_over_ground: 0.0,
+            true_wind_speed: None,
+            true_wind_speed_max: None,
+            true_wind_angle: None,
             heading: None,
             fixed_at: None,
             heading_at: None,
