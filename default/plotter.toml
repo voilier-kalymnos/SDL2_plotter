@@ -59,6 +59,9 @@ night_overlay_color = [255, 0, 0, 255]
 tile_cache_size = 512
 prefetch_margin = 2
 
+[navigation_panel]
+enabled = true
+
 [track]
 checkpoint_interval_seconds = 15
 

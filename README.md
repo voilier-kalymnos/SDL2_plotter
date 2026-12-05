@@ -162,6 +162,17 @@ width = 1600
 height = 800
 ```
 
+### Navigation panel
+
+The navigation panel shows SOG, COG, wind data and the wind rose.
+
+```toml
+[navigation_panel]
+enabled = true
+```
+
+Set `enabled = false` to disable the panel and its display.
+
 ### Appearance
 
 Symbol sizes are expressed in pixels. Colors use `[red, green, blue, alpha]`, with values between 0 and 255.

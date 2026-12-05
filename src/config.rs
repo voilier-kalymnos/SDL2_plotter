@@ -14,6 +14,7 @@ pub struct AppConfig {
     pub fonts: FontConfig,
     pub appearance: AppearanceConfig,
     pub rendering: RenderingConfig,
+    pub navigation_panel: NavigationPanelConfig,
     pub gps_speed: GpsSpeedConfig,
     pub streaming: StreamingConfig,
     pub track: TrackConfig,
@@ -199,6 +200,12 @@ pub struct TrackConfig {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct GpsSpeedConfig {
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
+pub struct NavigationPanelConfig {
     pub enabled: bool,
 }
 
@@ -523,6 +530,12 @@ impl Default for GpsSpeedConfig {
     }
 }
 
+impl Default for NavigationPanelConfig {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
+}
+
 impl Default for StreamingConfig {
     fn default() -> Self {
         Self {
@@ -683,6 +696,13 @@ address = \"0.0.0.0:10110\"
     fn gps_speed_can_be_disabled() {
         let config: AppConfig = toml::from_str("[gps_speed]\nenabled = false").unwrap();
         assert!(!config.gps_speed.enabled);
+        config.validate().unwrap();
+    }
+
+    #[test]
+    fn navigation_panel_can_be_disabled() {
+        let config: AppConfig = toml::from_str("[navigation_panel]\nenabled = false").unwrap();
+        assert!(!config.navigation_panel.enabled);
         config.validate().unwrap();
     }
 

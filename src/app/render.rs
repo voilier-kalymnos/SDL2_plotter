@@ -144,15 +144,17 @@ impl Plotter<'_> {
                 .map_err(anyhow::Error::msg)?;
         }
         if self.session.state.navigation_panel {
-            self.navigation_panel
-                .show(
-                    &mut screen.canvas,
-                    screen.screen_width,
-                    screen.screen_height,
-                    &self.session.boat,
-                    &route_message,
-                )
-                .map_err(anyhow::Error::msg)?;
+            if let Some(navigation_panel) = &mut self.navigation_panel {
+                navigation_panel
+                    .show(
+                        &mut screen.canvas,
+                        screen.screen_width,
+                        screen.screen_height,
+                        &self.session.boat,
+                        &route_message,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+            }
         }
         // A failed readback (a lost Direct3D device, for one) costs the
         // stream this frame, never the chart.

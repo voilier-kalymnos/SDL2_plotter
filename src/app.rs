@@ -78,7 +78,7 @@ pub(crate) struct Plotter<'ttf> {
     confirm_dialog: confirm_dialog::ConfirmDialog<'ttf>,
     export_dialog: ExportDialog<'ttf>,
     import_dialog: ImportDialog<'ttf>,
-    navigation_panel: NavigationPanel<'ttf>,
+    navigation_panel: Option<NavigationPanel<'ttf>>,
     chart_manager: chart_manager::ChartManager<'ttf>,
     /// The photo button and the thumbnails it shows.
     photo_button: photo_button::PhotoButtonView<'ttf>,
@@ -242,8 +242,14 @@ impl<'ttf> Plotter<'ttf> {
             .map_err(anyhow::Error::msg)?;
         let import_dialog = ImportDialog::new(ttf_context, width, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
-        let navigation_panel =
-            NavigationPanel::new(ttf_context, &config.fonts, width).map_err(anyhow::Error::msg)?;
+        let navigation_panel = if config.navigation_panel.enabled {
+            Some(
+                NavigationPanel::new(ttf_context, &config.fonts, width)
+                    .map_err(anyhow::Error::msg)?,
+            )
+        } else {
+            None
+        };
         let chart_manager =
             chart_manager::ChartManager::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
