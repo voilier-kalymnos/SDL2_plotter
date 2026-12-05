@@ -62,7 +62,7 @@ impl MenuBar {
                 title: "App",
                 entries: vec![
                     entry("Navigation panel : D", AppAction::ToggleNavigationPanel),
-                    entry("Hide : Ctrl+M", AppAction::MinimizeWindow),
+                    entry("Hide : Ctrl+H", AppAction::MinimizeWindow),
                     entry("Exit", AppAction::Quit),
                 ],
             },
@@ -125,7 +125,7 @@ impl MenuBar {
                 entries: vec![
                     entry("North Up : Ctrl+N", AppAction::SetCourseUp(false)),
                     entry("Course Up : Ctrl+C", AppAction::SetCourseUp(true)),
-                    entry("Heading Up : Ctrl+H", AppAction::SetHeadingUp),
+                    entry("Heading Up", AppAction::SetHeadingUp),
                     entry("Magnetic bearings", AppAction::ToggleMagnetic),
                 ],
             },

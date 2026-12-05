@@ -18,6 +18,7 @@ mod diagnostics;
 mod feed;
 mod geo_data;
 mod gps;
+mod gps_speed;
 mod gpx;
 mod magnetic;
 mod mbtiles_renderer;

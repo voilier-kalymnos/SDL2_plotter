@@ -127,7 +127,7 @@ impl Plotter<'_> {
         {
             let fast = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
             let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
-            if ctrl && *keycode == sdl2::keyboard::Keycode::M {
+            if ctrl && *keycode == sdl2::keyboard::Keycode::H {
                 crate::diagnostics::record("INFO", "Fenêtre minimisée par raccourci clavier");
                 screen.canvas.window_mut().minimize();
                 return;
@@ -166,7 +166,6 @@ impl Plotter<'_> {
                 sdl2::keyboard::Keycode::W => Some(AppAction::AddWaypointAtBoat),
                 sdl2::keyboard::Keycode::B => Some(AppAction::ToggleGoto),
                 sdl2::keyboard::Keycode::D => Some(AppAction::ToggleNavigationPanel),
-                sdl2::keyboard::Keycode::H if ctrl => Some(AppAction::SetHeadingUp),
                 _ => None,
             };
             if let Some(action) = action {

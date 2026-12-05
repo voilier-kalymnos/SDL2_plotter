@@ -15,6 +15,7 @@ use crate::boat::BoatState;
 use crate::catalogue::{Bounds, Catalogue, ChartFile, Choice, Request, Role};
 use crate::collision::{CollisionRisk, CollisionThresholds, RiskKind};
 use crate::config::CollisionConfig;
+use crate::gps_speed::PositionSpeed;
 use crate::mbtiles_renderer::MBTilesRenderer;
 use crate::mesure::Mesure;
 use crate::route::Route;
@@ -38,6 +39,7 @@ pub(crate) struct Session {
     pub mode: Mode,
     pub running: bool,
     pub boat: BoatState,
+    position_speed: PositionSpeed,
     /// The AIS targets currently shown, as last published by the Signal K
     /// task and thinned by `expire_ais`.
     pub ais_targets: Vec<AisTarget>,
@@ -94,6 +96,7 @@ impl Session {
             mode: Mode::default(),
             running: true,
             boat,
+            position_speed: PositionSpeed::default(),
             ais_targets: Vec::new(),
             selected_ais: None,
             collision_risks: Vec::new(),
@@ -141,6 +144,15 @@ impl Session {
         // first, so an update with no new position cannot revive it.
         let boat = boat.expired(now);
         log_fix_change(self.boat.position_valid, boat.position_valid);
+        let mut boat = boat;
+        if valid_boat_position(&boat) {
+            if let Some(motion) = self.position_speed.update(boat.position(), now) {
+                boat.speed_over_ground = motion.speed_knots * 1852.0 / 3600.0;
+                boat.course_over_ground = motion.direction_deg.to_radians();
+            }
+        } else {
+            self.position_speed.reset();
+        }
         self.boat = boat;
         // A compass heading becomes true here, where the variation source
         // is chosen: the live one, else the magnetic model.
