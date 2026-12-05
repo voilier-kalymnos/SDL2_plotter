@@ -62,6 +62,7 @@ impl MenuBar {
                 title: "App",
                 entries: vec![
                     entry("Navigation panel (d)", AppAction::ToggleNavigationPanel),
+                    entry("Hide application (Ctrl+M)", AppAction::MinimizeWindow),
                     entry("Exit", AppAction::Quit),
                 ],
             },

@@ -16,6 +16,8 @@ pub enum AppAction {
     /// From a photo straight back to the chosen chart layer.
     /// Open the chart manager window (the shell's, not the session's).
     OpenChartManager,
+    /// Minimize the SDL window without stopping the application.
+    MinimizeWindow,
     FollowOn,
     FollowOff,
     ToggleGoto,
@@ -65,6 +67,7 @@ impl AppAction {
             Self::ToggleLock => "ToggleLock",
             Self::NextPhoto => "NextPhoto",
             Self::OpenChartManager => "OpenChartManager",
+            Self::MinimizeWindow => "MinimizeWindow",
             Self::FollowOn => "On",
             Self::FollowOff => "Off",
             Self::ToggleGoto => "ToggleGoto",

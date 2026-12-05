@@ -99,6 +99,7 @@ pub struct Screen<'ttf> {
     pub cursor_cross: Option<Cursor>,
     pub cursor_arrow: Option<Cursor>,
     pub cursor_size: Option<Cursor>,
+    fullscreen: bool,
     appearance: AppearanceConfig,
 }
 
@@ -116,22 +117,21 @@ impl<'ttf> Screen<'ttf> {
         let video_subsystem = context
             .video()
             .map_err(|e| format!("Sous-système vidéo SDL indisponible : {e}"))?;
+        let display_mode = video_subsystem
+            .current_display_mode(0)
+            .map_err(|e| format!("Mode d'affichage de l'écran 0 indisponible : {e}"))?;
+        let (window_width, window_height) = match window_config.fullscreen {
+            false => (window_config.width, window_config.height),
+            true => (display_mode.w as u32, display_mode.h as u32),
+        };
         let window = match window_config.fullscreen {
             false => video_subsystem
-                .window(
-                    &window_config.title,
-                    window_config.width,
-                    window_config.height,
-                )
+                .window(&window_config.title, window_width, window_height)
                 .position_centered()
                 .resizable()
                 .build(),
             true => video_subsystem
-                .window(
-                    &window_config.title,
-                    window_config.width,
-                    window_config.height,
-                )
+                .window(&window_config.title, window_width, window_height)
                 .position_centered()
                 .fullscreen_desktop()
                 .build(),
@@ -139,13 +139,10 @@ impl<'ttf> Screen<'ttf> {
         .map_err(|e| {
             format!(
                 "Impossible de créer la fenêtre {}x{} (plein écran : {}) : {e}",
-                window_config.width, window_config.height, window_config.fullscreen
+                window_width, window_height, window_config.fullscreen
             )
         })?;
 
-        let display_mode = video_subsystem
-            .current_display_mode(0)
-            .map_err(|e| format!("Mode d'affichage de l'écran 0 indisponible : {e}"))?;
         let (screen_width, screen_height) = match window_config.fullscreen {
             false => (window_config.width, window_config.height),
             true => (display_mode.w as u32, display_mode.h as u32),
@@ -194,8 +191,30 @@ impl<'ttf> Screen<'ttf> {
             cursor_cross,
             cursor_arrow,
             cursor_size,
+            fullscreen: window_config.fullscreen,
             appearance: appearance.clone(),
         })
+    }
+
+    /// Reapply desktop fullscreen after the window manager restores the window.
+    pub fn ensure_fullscreen(&mut self) {
+        if !self.fullscreen {
+            return;
+        }
+        if let Err(error) = self
+            .canvas
+            .window_mut()
+            .set_fullscreen(sdl2::video::FullscreenType::Desktop)
+        {
+            crate::diagnostics::record(
+                "WARN",
+                format!("Impossible de restaurer le plein écran: {error}"),
+            );
+        }
+    }
+
+    pub fn is_fullscreen_mode(&self) -> bool {
+        self.fullscreen
     }
 
     /// The window is now `width` x `height`.
