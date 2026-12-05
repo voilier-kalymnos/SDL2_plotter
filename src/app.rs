@@ -276,6 +276,7 @@ impl<'ttf> Plotter<'ttf> {
             catalogue,
             config.charts.default.clone(),
             files.export.clone(),
+            config.gps_speed.enabled,
             config.collision.clone(),
         );
 

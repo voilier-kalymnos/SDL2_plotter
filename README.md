@@ -129,6 +129,19 @@ talker = ""                  # position sentences from this talker only, for exa
 
 Used when `source = "nmea0183"`. To test with `go-gps-simulator`: run `gps-simulator -tcp` with `transport = "tcp"`, `address = "127.0.0.1:10110"`, or `gps-simulator -udp -host 127.0.0.1` with `transport = "udp"`, `address = "0.0.0.0:10110"`. The app reads RMC (position, speed, course), HDT and HDG (heading). An HDG with no variation of its own is made true with the variation from RMC, else from the magnetic model. When no RMC comes for 5 s, it uses GGA or GLL for the position and VTG for speed and course. It also reads AIS targets from `!AIVDM` (message types 1, 2, 3, 5, 18, 19 and 24).
 
+### GPS-derived speed and course
+
+The plotter can calculate speed over ground (SOG) and course over ground (COG)
+from the boat positions. It keeps 30 positions sampled every two seconds.
+
+```toml
+[gps_speed]
+enabled = true
+```
+
+Set `enabled = false` to keep the SOG and COG values supplied by the selected
+live-data source.
+
 ### Charts
 
 ```toml

@@ -14,6 +14,7 @@ pub struct AppConfig {
     pub fonts: FontConfig,
     pub appearance: AppearanceConfig,
     pub rendering: RenderingConfig,
+    pub gps_speed: GpsSpeedConfig,
     pub streaming: StreamingConfig,
     pub track: TrackConfig,
     pub collision: CollisionConfig,
@@ -193,6 +194,12 @@ pub struct RenderingConfig {
 #[serde(default)]
 pub struct TrackConfig {
     pub checkpoint_interval_seconds: u64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
+pub struct GpsSpeedConfig {
+    pub enabled: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -510,6 +517,12 @@ impl Default for TrackConfig {
     }
 }
 
+impl Default for GpsSpeedConfig {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
+}
+
 impl Default for StreamingConfig {
     fn default() -> Self {
         Self {
@@ -662,6 +675,14 @@ address = \"0.0.0.0:10110\"
         assert_eq!(config.window.width, 1024);
         assert_eq!(config.window.height, 800);
         assert_eq!(config.rendering.tile_cache_size, 512);
+        assert!(config.gps_speed.enabled);
+        config.validate().unwrap();
+    }
+
+    #[test]
+    fn gps_speed_can_be_disabled() {
+        let config: AppConfig = toml::from_str("[gps_speed]\nenabled = false").unwrap();
+        assert!(!config.gps_speed.enabled);
         config.validate().unwrap();
     }
 

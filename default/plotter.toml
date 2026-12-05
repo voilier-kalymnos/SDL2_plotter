@@ -62,6 +62,9 @@ prefetch_margin = 2
 [track]
 checkpoint_interval_seconds = 15
 
+[gps_speed]
+enabled = true
+
 [collision]
 enabled = true
 cpa_nm = 0.5

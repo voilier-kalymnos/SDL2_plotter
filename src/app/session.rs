@@ -39,6 +39,7 @@ pub(crate) struct Session {
     pub mode: Mode,
     pub running: bool,
     pub boat: BoatState,
+    position_speed_enabled: bool,
     position_speed: PositionSpeed,
     /// The AIS targets currently shown, as last published by the Signal K
     /// task and thinned by `expire_ais`.
@@ -87,6 +88,7 @@ impl Session {
         catalogue: Catalogue,
         default_chart: String,
         export_dir: PathBuf,
+        position_speed_enabled: bool,
         collision_config: CollisionConfig,
     ) -> Self {
         let mut session = Session {
@@ -96,6 +98,7 @@ impl Session {
             mode: Mode::default(),
             running: true,
             boat,
+            position_speed_enabled,
             position_speed: PositionSpeed::default(),
             ais_targets: Vec::new(),
             selected_ais: None,
@@ -146,9 +149,13 @@ impl Session {
         log_fix_change(self.boat.position_valid, boat.position_valid);
         let mut boat = boat;
         if valid_boat_position(&boat) {
-            if let Some(motion) = self.position_speed.update(boat.position(), now) {
-                boat.speed_over_ground = motion.speed_knots * 1852.0 / 3600.0;
-                boat.course_over_ground = motion.direction_deg.to_radians();
+            if self.position_speed_enabled {
+                if let Some(motion) = self.position_speed.update(boat.position(), now) {
+                    boat.speed_over_ground = motion.speed_knots * 1852.0 / 3600.0;
+                    boat.course_over_ground = motion.direction_deg.to_radians();
+                }
+            } else {
+                self.position_speed.reset();
             }
         } else {
             self.position_speed.reset();
@@ -709,6 +716,7 @@ pub(in crate::app) mod test_support {
             catalogue,
             chart_str,
             dir.join("export"),
+            true,
             CollisionConfig::default(),
         );
         Fixture {
