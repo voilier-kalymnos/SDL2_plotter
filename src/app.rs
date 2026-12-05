@@ -22,7 +22,6 @@ mod export_dialog;
 mod gesture;
 mod import_dialog;
 mod input;
-mod navigation_panel;
 mod photo_button;
 mod render;
 mod session;
@@ -30,11 +29,11 @@ mod tools;
 
 pub(crate) use crate::action::AppAction;
 
+use crate::plugins::navigation_panel::NavigationPanel;
 use confirm_dialog::ConfirmAction;
 use export_dialog::{ExportDialog, ExportKind};
 use gesture::GestureRecognizer;
 use import_dialog::{ImportDialog, ImportKind};
-use navigation_panel::NavigationPanel;
 use session::Session;
 use tools::Target;
 

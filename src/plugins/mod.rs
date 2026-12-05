@@ -1,0 +1,2 @@
+pub(crate) mod gps_speed;
+pub(crate) mod navigation_panel;

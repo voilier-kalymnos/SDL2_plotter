@@ -20,7 +20,7 @@ const ROSE_TOP_GAP: u32 = 12;
 const ROSE_DIAMETER_RATIO: f32 = 0.8;
 const ROSE_INNER_RADIUS_RATIO: f32 = 0.85;
 
-pub(super) struct NavigationPanel<'ttf> {
+pub(crate) struct NavigationPanel<'ttf> {
     font: Font<'ttf, 'static>,
     value_font: Font<'ttf, 'static>,
     rose_texture: Option<Texture>,
@@ -28,7 +28,7 @@ pub(super) struct NavigationPanel<'ttf> {
 }
 
 impl<'ttf> NavigationPanel<'ttf> {
-    pub(super) fn new(
+    pub(crate) fn new(
         ttf_context: &'ttf Sdl2TtfContext,
         fonts: &FontConfig,
         panel_width: u32,
@@ -44,7 +44,7 @@ impl<'ttf> NavigationPanel<'ttf> {
         Ok(panel)
     }
 
-    pub(super) fn show(
+    pub(crate) fn show(
         &mut self,
         canvas: &mut WindowCanvas,
         screen_width: u32,
