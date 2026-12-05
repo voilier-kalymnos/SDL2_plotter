@@ -9,7 +9,7 @@ use crate::boat::BoatState;
 use crate::config::FontConfig;
 use crate::screen::{draw_text, TextAlign};
 
-const PANEL_WIDTH_RATIO: f32 = 0.25;
+const PANEL_WIDTH_RATIO: f32 = 0.20;
 const BOTTOM_BAR_HEIGHT: u32 = 32;
 const TITLE_HEIGHT: u32 = 42;
 const METRIC_HEIGHT: u32 = 64;
