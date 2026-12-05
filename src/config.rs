@@ -436,7 +436,7 @@ impl Default for WindowConfig {
     fn default() -> Self {
         Self {
             title: "KALYMNOS".into(),
-            fullscreen: false,
+            fullscreen: true,
             width: 1600,
             height: 800,
         }

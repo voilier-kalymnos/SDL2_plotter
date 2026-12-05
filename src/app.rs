@@ -715,6 +715,7 @@ mod tests {
         config.input.source = crate::config::InputSource::Nmea2k;
         config.charts.directory = dir.join("charts").to_string_lossy().into_owned();
         config.charts.default = chart.to_string_lossy().into_owned();
+        config.window.fullscreen = false;
         config.window.width = 640;
         config.window.height = 480;
         let files = super::Files {

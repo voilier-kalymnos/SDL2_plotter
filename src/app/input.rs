@@ -117,7 +117,7 @@ impl Plotter<'_> {
         self.session.edit_chart(&name, edit);
     }
 
-    pub(super) fn handle_keyboard_event(&mut self, event: &Event) {
+    pub(super) fn handle_keyboard_event(&mut self, event: &Event, screen: &mut Screen<'_>) {
         if let Event::KeyDown {
             keycode: Some(keycode),
             keymod,
@@ -127,6 +127,11 @@ impl Plotter<'_> {
         {
             let fast = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
             let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
+            if ctrl && *keycode == sdl2::keyboard::Keycode::M {
+                crate::diagnostics::record("INFO", "Fenêtre minimisée par raccourci clavier");
+                screen.canvas.window_mut().minimize();
+                return;
+            }
             let distance = if fast { 1000 } else { 100 };
             let action = match *keycode {
                 sdl2::keyboard::Keycode::Escape if self.session.selected_ais.is_some() => {
@@ -170,9 +175,15 @@ impl Plotter<'_> {
         }
     }
 
-    pub(super) fn handle_topbar_event(&mut self, x: u32, y: u32) {
+    pub(super) fn handle_topbar_event(&mut self, x: u32, y: u32, screen: &mut Screen<'_>) {
         if let Some(action) = self.topbar.event(x, y) {
-            self.execute_action(action);
+            if action == AppAction::MinimizeWindow {
+                crate::diagnostics::record("INFO", "Fenêtre minimisée depuis le menu");
+                screen.canvas.window_mut().minimize();
+                self.topbar.close();
+            } else {
+                self.execute_action(action);
+            }
         }
     }
 
@@ -301,11 +312,11 @@ impl Plotter<'_> {
                     "DEBUG",
                     format!("Événement clavier: touche={keycode:?}, répétition={repeat}"),
                 );
-                self.handle_keyboard_event(&event);
+                self.handle_keyboard_event(&event, screen);
             }
             Event::TextInput { .. } => {
                 crate::diagnostics::record("DEBUG", "Événement de saisie texte");
-                self.handle_keyboard_event(&event);
+                self.handle_keyboard_event(&event, screen);
             }
             Event::MouseButtonDown {
                 mouse_btn, x, y, ..
@@ -348,9 +359,14 @@ impl Plotter<'_> {
                 // Maximised, restored or dragged to a new size; a minimised
                 // window reports nothing worth drawing for.
                 if let sdl2::event::WindowEvent::SizeChanged(width, height) = *win_event {
-                    if width > 0 && height > 0 {
+                    if screen.is_fullscreen_mode() {
+                        screen.ensure_fullscreen();
+                    } else if width > 0 && height > 0 {
                         self.resized = Some((width as u32, height as u32));
                     }
+                }
+                if matches!(win_event, sdl2::event::WindowEvent::Restored) {
+                    screen.ensure_fullscreen();
                 }
             }
             _ => {}
@@ -370,7 +386,7 @@ impl Plotter<'_> {
             } => {
                 if *mouse_btn == sdl2::mouse::MouseButton::Left {
                     if let (Ok(x), Ok(y)) = (u32::try_from(*x), u32::try_from(*y)) {
-                        self.handle_mouse_down(x, y);
+                        self.handle_mouse_down(x, y, screen);
                     }
                 }
             }
@@ -402,14 +418,14 @@ impl Plotter<'_> {
         Ok(())
     }
 
-    fn handle_mouse_down(&mut self, x: u32, y: u32) {
+    fn handle_mouse_down(&mut self, x: u32, y: u32, screen: &mut Screen<'_>) {
         // An open AIS details window takes the next tap, anywhere, to close.
         if self.session.selected_ais.take().is_some() {
             self.dirty = true;
             return;
         }
         if self.topbar.mouse(x, y) {
-            self.handle_topbar_event(x, y);
+            self.handle_topbar_event(x, y, screen);
             // Opening, switching or closing a menu changes the frame even
             // when no entry was chosen; without this the menu is only drawn
             // when something else (a Signal K update) redraws.
