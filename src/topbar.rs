@@ -52,19 +52,25 @@ impl MenuBar {
     /// The menu bar. Layers are chosen in the chart manager and photos
     /// with the photo button, so the Charts menu holds the manager and the
     /// lock only.
-    pub fn new() -> Self {
+    pub fn new(navigation_panel_enabled: bool) -> Self {
         let charts = vec![
             entry("Chart manager...", AppAction::OpenChartManager),
             entry("Lock chart", AppAction::ToggleLock),
         ];
+        let mut app_entries = vec![
+            entry("Hide : Ctrl+H", AppAction::MinimizeWindow),
+            entry("Exit", AppAction::Quit),
+        ];
+        if navigation_panel_enabled {
+            app_entries.insert(
+                0,
+                entry("Navigation panel : D", AppAction::ToggleNavigationPanel),
+            );
+        }
         let menus = vec![
             Menu {
                 title: "App",
-                entries: vec![
-                    entry("Navigation panel : D", AppAction::ToggleNavigationPanel),
-                    entry("Hide : Ctrl+H", AppAction::MinimizeWindow),
-                    entry("Exit", AppAction::Quit),
-                ],
+                entries: app_entries,
             },
             Menu {
                 title: "Charts",
@@ -231,12 +237,13 @@ impl<'ttf> Topbar<'ttf> {
         ttf_context: &'ttf Sdl2TtfContext,
         width: u32,
         font_config: &FontConfig,
+        navigation_panel_enabled: bool,
     ) -> Result<Self, String> {
         let font = ttf_context.load_font(&font_config.file, font_config.ui_size)?;
         Ok(Topbar {
             font,
             width,
-            bar: MenuBar::new(),
+            bar: MenuBar::new(navigation_panel_enabled),
         })
     }
 
@@ -326,7 +333,16 @@ mod tests {
     use super::*;
 
     fn bar() -> MenuBar {
-        MenuBar::new()
+        MenuBar::new(true)
+    }
+
+    #[test]
+    fn disabled_navigation_panel_is_not_in_the_app_menu() {
+        let bar = MenuBar::new(false);
+        assert!(bar.menus[0]
+            .entries
+            .iter()
+            .all(|entry| entry.action != AppAction::ToggleNavigationPanel));
     }
 
     // Titles sit at x = index * ITEM_WIDTH; "Route" is the third menu.

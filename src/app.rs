@@ -231,8 +231,13 @@ impl<'ttf> Plotter<'ttf> {
         let renderer =
             MBTilesRenderer::new(&state.map, state.zoom, width, height, &config.rendering)?;
 
-        let topbar =
-            topbar::Topbar::new(ttf_context, width, &config.fonts).map_err(anyhow::Error::msg)?;
+        let topbar = topbar::Topbar::new(
+            ttf_context,
+            width,
+            &config.fonts,
+            config.navigation_panel.enabled,
+        )
+        .map_err(anyhow::Error::msg)?;
         let buttombar = buttombar::Buttombar::new(ttf_context, width, height, &config.fonts)
             .expect("failed to build buttombar bar");
         let confirm_dialog =
