@@ -61,8 +61,8 @@ impl MenuBar {
             Menu {
                 title: "App",
                 entries: vec![
-                    entry("Navigation panel (d)", AppAction::ToggleNavigationPanel),
-                    entry("Hide application (Ctrl+M)", AppAction::MinimizeWindow),
+                    entry("Navigation panel : D", AppAction::ToggleNavigationPanel),
+                    entry("Hide : Ctrl+M", AppAction::MinimizeWindow),
                     entry("Exit", AppAction::Quit),
                 ],
             },
@@ -76,9 +76,9 @@ impl MenuBar {
                     entry("Clear", AppAction::ClearRoute),
                     entry("Export GPX", AppAction::ExportRouteGpx),
                     entry("Import GPX", AppAction::ImportRouteGpx),
-                    entry("From Boat (b)", AppAction::ToggleGoto),
-                    entry("Previous Wp (p)", AppAction::PreviousWaypoint),
-                    entry("Next Wp (n)", AppAction::NextWaypoint),
+                    entry("From Boat : B", AppAction::ToggleGoto),
+                    entry("Previous Wp : P", AppAction::PreviousWaypoint),
+                    entry("Next Wp : N", AppAction::NextWaypoint),
                     entry("Show", AppAction::ShowRoute),
                     entry("Hide", AppAction::HideRoute),
                 ],
@@ -99,7 +99,7 @@ impl MenuBar {
                     entry("Clear", AppAction::ClearWaypoints),
                     entry("Export GPX", AppAction::ExportWaypointsGpx),
                     entry("Import GPX", AppAction::ImportWaypointsGpx),
-                    entry("Add at boat (w)", AppAction::AddWaypointAtBoat),
+                    entry("Add at boat : W", AppAction::AddWaypointAtBoat),
                     entry("Show", AppAction::ShowWaypoints),
                     entry("Hide", AppAction::HideWaypoints),
                 ],
@@ -123,17 +123,17 @@ impl MenuBar {
             Menu {
                 title: "Orientation",
                 entries: vec![
-                    entry("North Up (Ctrl+N)", AppAction::SetCourseUp(false)),
-                    entry("Course Up (Ctrl+C)", AppAction::SetCourseUp(true)),
-                    entry("Heading Up (Ctrl+H)", AppAction::SetHeadingUp),
+                    entry("North Up : Ctrl+N", AppAction::SetCourseUp(false)),
+                    entry("Course Up : Ctrl+C", AppAction::SetCourseUp(true)),
+                    entry("Heading Up : Ctrl+H", AppAction::SetHeadingUp),
                     entry("Magnetic bearings", AppAction::ToggleMagnetic),
                 ],
             },
             Menu {
                 title: "Follow",
                 entries: vec![
-                    entry("On (f)", AppAction::FollowOn),
-                    entry("Off (f)", AppAction::FollowOff),
+                    entry("On : F", AppAction::FollowOn),
+                    entry("Off : F", AppAction::FollowOff),
                 ],
             },
         ];

@@ -243,7 +243,7 @@ impl<'ttf> Plotter<'ttf> {
         let import_dialog = ImportDialog::new(ttf_context, width, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
         let navigation_panel =
-            NavigationPanel::new(ttf_context, &config.fonts).map_err(anyhow::Error::msg)?;
+            NavigationPanel::new(ttf_context, &config.fonts, width).map_err(anyhow::Error::msg)?;
         let chart_manager =
             chart_manager::ChartManager::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;

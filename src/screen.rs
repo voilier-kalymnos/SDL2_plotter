@@ -29,6 +29,8 @@ pub enum TextAlign {
     Centered,
     /// Flush with the left edge of `area`, centred vertically.
     Left,
+    /// Flush with the right edge of `area`, centred vertically.
+    Right,
 }
 
 /// Renders `text` with `font` inside `area` and frees the texture again.
@@ -53,6 +55,7 @@ pub fn draw_text(
     let x = match align {
         TextAlign::Centered => area.x + (area.width() as i32 - width as i32) / 2,
         TextAlign::Left => area.x,
+        TextAlign::Right => area.x + area.width() as i32 - width as i32,
     };
     let y = area.y + (area.height() as i32 - height as i32) / 2;
     let result = canvas.copy(&texture, None, Some(Rect::new(x, y, width, height)));
