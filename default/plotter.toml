@@ -1,3 +1,7 @@
+[plugins]
+navigation_panel = true
+gps_speed = true
+
 [input]
 source = "signalk"
 
@@ -61,10 +65,6 @@ night_overlay_color = [255, 0, 0, 255]
 [rendering]
 tile_cache_size = 512
 prefetch_margin = 2
-
-[plugins]
-navigation_panel = true
-gps_speed = true
 
 [track]
 checkpoint_interval_seconds = 15
