@@ -3,7 +3,7 @@ use crate::catalogue::Catalogue;
 use crate::{
     buttombar,
     config::{AppConfig, InputSource},
-    mbtiles_renderer, route, screen, signalk, state, topbar, track, waypoints,
+    mbtiles_renderer, plugins, route, screen, state, topbar, track, waypoints,
 };
 use mbtiles_renderer::MBTilesRenderer;
 use sdl2::event::Event;
@@ -207,10 +207,13 @@ impl<'ttf> Plotter<'ttf> {
                 tokio::spawn(crate::feed::idle(feed, error));
             }
             (InputSource::Signalk, None) => {
-                tokio::spawn(signalk::run(config.signalk.clone(), feed));
+                tokio::spawn(plugins::inputs::signalk::run(config.signalk.clone(), feed));
             }
             (InputSource::Nmea0183, None) => {
-                tokio::spawn(crate::nmea0183::run(config.nmea0183.clone(), feed));
+                tokio::spawn(plugins::inputs::nmea0183::run(
+                    config.nmea0183.clone(),
+                    feed,
+                ));
             }
             // input_error reports these; this arm only keeps the match whole.
             (source @ (InputSource::Nmea2k | InputSource::Unknown(_)), None) => {
