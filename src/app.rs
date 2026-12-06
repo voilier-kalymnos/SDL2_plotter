@@ -290,6 +290,8 @@ impl<'ttf> Plotter<'ttf> {
             config.charts.default.clone(),
             files.export.clone(),
             config.plugins.gps_speed,
+            config.plugins.ais,
+            config.plugins.collision,
             config.collision.clone(),
         );
 

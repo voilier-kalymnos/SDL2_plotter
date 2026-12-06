@@ -140,6 +140,8 @@ from the boat positions. It keeps 30 positions sampled every two seconds.
 [plugins]
 gps_speed = true
 navigation_panel = true
+ais = true
+collision = true
 ```
 
 Set `gps_speed = false` to keep the SOG and COG values supplied by the selected
@@ -172,6 +174,8 @@ The navigation panel shows SOG, COG, wind data and the wind rose.
 ```toml
 [plugins]
 navigation_panel = true
+ais = true
+collision = true
 ```
 
 Set `navigation_panel = false` to disable the panel and its display. The
@@ -249,7 +253,6 @@ risk remains present.
 
 ```toml
 [collision]
-enabled = true
 cpa_nm = 0.5
 tcpa_minutes = 15.0
 proximity_nm = 2.0

@@ -41,6 +41,8 @@ pub(crate) struct Session {
     pub boat: BoatState,
     position_speed_enabled: bool,
     position_speed: PositionSpeed,
+    pub(crate) ais_enabled: bool,
+    pub(crate) collision_enabled: bool,
     /// The AIS targets currently shown, as last published by the Signal K
     /// task and thinned by `expire_ais`.
     pub ais_targets: Vec<AisTarget>,
@@ -89,6 +91,8 @@ impl Session {
         default_chart: String,
         export_dir: PathBuf,
         position_speed_enabled: bool,
+        ais_enabled: bool,
+        collision_enabled: bool,
         collision_config: CollisionConfig,
     ) -> Self {
         let mut session = Session {
@@ -100,6 +104,8 @@ impl Session {
             boat,
             position_speed_enabled,
             position_speed: PositionSpeed::default(),
+            ais_enabled,
+            collision_enabled,
             ais_targets: Vec::new(),
             selected_ais: None,
             collision_risks: Vec::new(),
@@ -245,6 +251,12 @@ impl Session {
 
     /// The AIS list as the Signal K task last published it.
     pub fn set_ais(&mut self, targets: Vec<AisTarget>) {
+        if !self.ais_enabled {
+            self.ais_targets.clear();
+            self.selected_ais = None;
+            self.collision_risks.clear();
+            return;
+        }
         self.ais_targets = targets;
         self.forget_missing_selection();
         self.update_collision_risks();
@@ -253,7 +265,7 @@ impl Session {
     /// Recomputes `collision_risks` from the boat and the AIS list. With no
     /// valid fix there is no risk to compute.
     pub(super) fn update_collision_risks(&mut self) {
-        self.collision_risks = if self.collision_config.enabled && self.state.ais_alarm_enabled {
+        self.collision_risks = if self.collision_enabled && self.state.ais_alarm_enabled {
             crate::collision::risks(
                 self.boat,
                 &self.ais_targets,
@@ -309,6 +321,9 @@ impl Session {
     /// delta arrives; this pass covers a connection that has gone quiet.
     /// Returns true when the list changed.
     pub fn expire_ais(&mut self, now: Instant) -> bool {
+        if !self.ais_enabled {
+            return false;
+        }
         if self.ais_targets.is_empty()
             || now.duration_since(self.last_ais_expiry) < Duration::from_secs(1)
         {
@@ -717,6 +732,8 @@ pub(in crate::app) mod test_support {
             chart_str,
             dir.join("export"),
             true,
+            true,
+            true,
             CollisionConfig::default(),
         );
         Fixture {
@@ -941,6 +958,17 @@ mod tests {
     }
 
     #[test]
+    fn disabled_ais_plugin_discards_received_targets() {
+        let mut fx = session(&[2]);
+        fx.session.ais_enabled = false;
+        fx.session.set_ais(vec![AisTarget::new(
+            "vessels.urn:mrn:imo:mmsi:232001001".to_string(),
+        )]);
+        assert!(fx.session.ais_targets.is_empty());
+        fx.finish();
+    }
+
+    #[test]
     fn a_converging_target_raises_the_alarm_and_a_lost_fix_clears_it() {
         let mut fx = session(&[2]);
         let start = Instant::now();
@@ -969,6 +997,26 @@ mod tests {
             !fx.session.collision_alarm_active(),
             "no CPA from a position that is no longer known"
         );
+        fx.finish();
+    }
+
+    #[test]
+    fn disabled_collision_plugin_does_not_raise_an_alarm() {
+        let mut fx = session(&[2]);
+        fx.session.collision_enabled = false;
+        let start = Instant::now();
+        let mut boat = BoatState::default();
+        boat.position_valid = true;
+        boat.fixed_at = Some(start);
+        boat.speed_over_ground = 5.0 * 1852.0 / 3600.0;
+        boat.course_over_ground = 0.0;
+        fx.session.on_boat(boat, start);
+        let mut ship = AisTarget::new("vessels.urn:mrn:imo:mmsi:232001001".to_string());
+        ship.position = Some((0.0, 0.5 / 60.0));
+        ship.course_over_ground = Some(0.0);
+        ship.speed_over_ground = Some(0.0);
+        fx.session.set_ais(vec![ship]);
+        assert!(!fx.session.collision_alarm_active());
         fx.finish();
     }
 

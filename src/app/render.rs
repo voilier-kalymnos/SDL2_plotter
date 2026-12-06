@@ -56,7 +56,7 @@ impl Plotter<'_> {
             shapes.extend(self.session.route.shapes(self.session.mode, navigation));
         }
         shapes.extend(self.session.boat.shape());
-        if self.session.state.display_ais {
+        if self.session.ais_enabled && self.session.state.display_ais {
             let collision_positions: Vec<_> = self
                 .session
                 .collision_risks
@@ -69,7 +69,7 @@ impl Plotter<'_> {
             ));
         }
         // Collision markers show even with AIS hidden, and blink.
-        if self.alarm_blink_on {
+        if self.session.collision_enabled && self.alarm_blink_on {
             shapes.extend(self.session.collision_risks.iter().map(|risk| {
                 let target = self
                     .session
@@ -116,32 +116,34 @@ impl Plotter<'_> {
         let chart = self.session.chart_status();
         let route_message = self.navigation_message();
         self.display_buttombar(screen, &chart);
-        if !self.session.state.ais_alarm_enabled {
+        if self.session.collision_enabled && !self.session.state.ais_alarm_enabled {
             screen
                 .show_collision_alarm("AIS Alarm disable", false)
                 .map_err(anyhow::Error::msg)?;
-        } else if let Some(first) = self.session.collision_risks.first() {
-            let risk = self
-                .session
-                .collision_risks
-                .iter()
-                .find(|risk| risk.kind == crate::collision::RiskKind::ProximityUncertain)
-                .unwrap_or(first);
-            let uncertain = risk.kind == crate::collision::RiskKind::ProximityUncertain;
-            let message = if uncertain {
-                format!(
-                    "PROXIMITE AIS INCERTAINE : {} — distance {:.2} NM",
-                    risk.target, risk.cpa_nm
-                )
-            } else {
-                format!(
-                    "ALERTE COLLISION : {} — CPA {:.2} NM / TCPA {:.0} min",
-                    risk.target, risk.cpa_nm, risk.tcpa_minutes
-                )
-            };
-            screen
-                .show_collision_alarm(&message, uncertain)
-                .map_err(anyhow::Error::msg)?;
+        } else if self.session.collision_enabled {
+            if let Some(first) = self.session.collision_risks.first() {
+                let risk = self
+                    .session
+                    .collision_risks
+                    .iter()
+                    .find(|risk| risk.kind == crate::collision::RiskKind::ProximityUncertain)
+                    .unwrap_or(first);
+                let uncertain = risk.kind == crate::collision::RiskKind::ProximityUncertain;
+                let message = if uncertain {
+                    format!(
+                        "PROXIMITE AIS INCERTAINE : {} — distance {:.2} NM",
+                        risk.target, risk.cpa_nm
+                    )
+                } else {
+                    format!(
+                        "ALERTE COLLISION : {} — CPA {:.2} NM / TCPA {:.0} min",
+                        risk.target, risk.cpa_nm, risk.tcpa_minutes
+                    )
+                };
+                screen
+                    .show_collision_alarm(&message, uncertain)
+                    .map_err(anyhow::Error::msg)?;
+            }
         }
         if self.session.state.navigation_panel {
             if let Some(navigation_panel) = &mut self.navigation_panel {

@@ -201,12 +201,13 @@ pub struct TrackConfig {
 pub struct PluginsConfig {
     pub navigation_panel: bool,
     pub gps_speed: bool,
+    pub ais: bool,
+    pub collision: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct CollisionConfig {
-    pub enabled: bool,
     pub cpa_nm: f64,
     pub tcpa_minutes: f64,
     pub proximity_nm: f64,
@@ -358,13 +359,12 @@ impl AppConfig {
         if self.track.checkpoint_interval_seconds == 0 {
             bail!("track.checkpoint_interval_seconds doit être supérieur à zéro");
         }
-        if self.collision.enabled
-            && (!self.collision.cpa_nm.is_finite()
-                || self.collision.cpa_nm <= 0.0
-                || !self.collision.tcpa_minutes.is_finite()
-                || self.collision.tcpa_minutes <= 0.0
-                || !self.collision.proximity_nm.is_finite()
-                || self.collision.proximity_nm <= 0.0)
+        if !self.collision.cpa_nm.is_finite()
+            || self.collision.cpa_nm <= 0.0
+            || !self.collision.tcpa_minutes.is_finite()
+            || self.collision.tcpa_minutes <= 0.0
+            || !self.collision.proximity_nm.is_finite()
+            || self.collision.proximity_nm <= 0.0
         {
             bail!(
                 "collision.cpa_nm, collision.tcpa_minutes et collision.proximity_nm doivent être positifs"
@@ -528,6 +528,8 @@ impl Default for PluginsConfig {
         Self {
             navigation_panel: true,
             gps_speed: true,
+            ais: true,
+            collision: true,
         }
     }
 }
@@ -547,7 +549,6 @@ impl Default for StreamingConfig {
 impl Default for CollisionConfig {
     fn default() -> Self {
         Self {
-            enabled: true,
             cpa_nm: 0.5,
             tcpa_minutes: 15.0,
             proximity_nm: 2.0,
@@ -685,15 +686,21 @@ address = \"0.0.0.0:10110\"
         assert_eq!(config.window.height, 800);
         assert_eq!(config.rendering.tile_cache_size, 512);
         assert!(config.plugins.gps_speed);
+        assert!(config.plugins.ais);
+        assert!(config.plugins.collision);
         config.validate().unwrap();
     }
 
     #[test]
     fn plugins_can_be_disabled_separately() {
-        let config: AppConfig =
-            toml::from_str("[plugins]\nnavigation_panel = false\ngps_speed = true").unwrap();
+        let config: AppConfig = toml::from_str(
+            "[plugins]\nnavigation_panel = false\ngps_speed = true\nais = false\ncollision = true",
+        )
+        .unwrap();
         assert!(!config.plugins.navigation_panel);
         assert!(config.plugins.gps_speed);
+        assert!(!config.plugins.ais);
+        assert!(config.plugins.collision);
         config.validate().unwrap();
     }
 
