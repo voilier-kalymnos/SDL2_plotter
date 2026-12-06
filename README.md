@@ -99,7 +99,7 @@ The app reads live boat data from one source, chosen at start. With no `[input]`
 
 ```toml
 [signalk]
-url = "ws://192.168.3.2"
+url = "192.168.3.2"
 
 [signalk.paths]
 position = "navigation.position"
@@ -117,7 +117,8 @@ ais_nav_state = "navigation.state"
 ```
 
 The subscription uses these configured paths for vessel data and AIS targets.
-The standard Signal K stream path and `subscribe=none` are added automatically.
+The `ws://` scheme, standard Signal K stream path and `subscribe=none` are
+added automatically. Use `wss://` for a secure WebSocket connection.
 
 ### NMEA 0183
 

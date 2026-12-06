@@ -259,11 +259,16 @@ impl AppConfig {
     pub fn input_error(&self) -> Option<String> {
         match &self.input.source {
             InputSource::Signalk => {
-                match url::Url::parse(&self.signalk.url) {
+                let url = if self.signalk.url.contains("://") {
+                    self.signalk.url.clone()
+                } else {
+                    format!("ws://{}", self.signalk.url)
+                };
+                match url::Url::parse(&url) {
                     Ok(url) if matches!(url.scheme(), "ws" | "wss") => {}
                     _ => {
                         return Some(format!(
-                            "signalk.url doit être une URL WebSocket ws:// ou wss:// valide: {:?}",
+                            "signalk.url doit être une adresse ou une URL WebSocket valide: {:?}",
                             self.signalk.url
                         ))
                     }
@@ -409,7 +414,7 @@ impl Default for Nmea0183Config {
 impl Default for SignalKConfig {
     fn default() -> Self {
         Self {
-            url: "ws://192.168.3.2".into(),
+            url: "192.168.3.2".into(),
             paths: SignalKPaths::default(),
         }
     }
@@ -721,6 +726,15 @@ address = \"0.0.0.0:10110\"
         config.signalk.url = "ws://192.168.3.2/signalk/v1/stream".into();
         config.signalk.paths.position = " ".into();
         assert!(config.input_error().unwrap().contains("chemins"));
+    }
+
+    #[test]
+    fn a_signal_k_server_address_without_scheme_is_valid() {
+        let mut config = AppConfig::default();
+        config.signalk.url = "192.168.3.2".into();
+        assert_eq!(config.input_error(), None);
+        config.signalk.url = "wss://signalk.example".into();
+        assert_eq!(config.input_error(), None);
     }
 
     #[test]

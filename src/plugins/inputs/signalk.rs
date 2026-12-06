@@ -497,7 +497,12 @@ async fn wait_for_signalk_connection(url: &str) -> WsStream {
 }
 
 fn stream_url(raw: &str) -> String {
-    let mut url = url::Url::parse(raw).expect("Signal K URL must be validated before connecting");
+    let raw = if raw.contains("://") {
+        raw.to_owned()
+    } else {
+        format!("ws://{raw}")
+    };
+    let mut url = url::Url::parse(&raw).expect("Signal K URL must be validated before connecting");
     if url.path().is_empty() || url.path() == "/" {
         url.set_path("/signalk/v1/stream");
     }
@@ -1030,7 +1035,7 @@ mod tests {
     #[test]
     fn short_server_url_uses_the_standard_stream_endpoint() {
         assert_eq!(
-            stream_url("ws://192.168.3.2"),
+            stream_url("192.168.3.2"),
             "ws://192.168.3.2/signalk/v1/stream?subscribe=none"
         );
     }
