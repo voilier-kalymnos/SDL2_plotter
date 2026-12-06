@@ -237,7 +237,7 @@ impl<'ttf> Plotter<'ttf> {
             ttf_context,
             width,
             &config.fonts,
-            config.navigation_panel.enabled,
+            config.plugins.navigation_panel,
         )
         .map_err(anyhow::Error::msg)?;
         let buttombar = buttombar::Buttombar::new(ttf_context, width, height, &config.fonts)
@@ -249,7 +249,7 @@ impl<'ttf> Plotter<'ttf> {
             .map_err(anyhow::Error::msg)?;
         let import_dialog = ImportDialog::new(ttf_context, width, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
-        let navigation_panel = if config.navigation_panel.enabled {
+        let navigation_panel = if config.plugins.navigation_panel {
             Some(
                 NavigationPanel::new(ttf_context, &config.fonts, width)
                     .map_err(anyhow::Error::msg)?,
@@ -289,7 +289,7 @@ impl<'ttf> Plotter<'ttf> {
             catalogue,
             config.charts.default.clone(),
             files.export.clone(),
-            config.gps_speed.enabled,
+            config.plugins.gps_speed,
             config.collision.clone(),
         );
 

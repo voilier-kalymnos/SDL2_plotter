@@ -62,14 +62,12 @@ night_overlay_color = [255, 0, 0, 255]
 tile_cache_size = 512
 prefetch_margin = 2
 
-[navigation_panel]
-enabled = true
+[plugins]
+navigation_panel = true
+gps_speed = true
 
 [track]
 checkpoint_interval_seconds = 15
-
-[gps_speed]
-enabled = true
 
 [collision]
 enabled = true

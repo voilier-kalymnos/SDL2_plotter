@@ -137,11 +137,12 @@ The plotter can calculate speed over ground (SOG) and course over ground (COG)
 from the boat positions. It keeps 30 positions sampled every two seconds.
 
 ```toml
-[gps_speed]
-enabled = true
+[plugins]
+gps_speed = true
+navigation_panel = true
 ```
 
-Set `enabled = false` to keep the SOG and COG values supplied by the selected
+Set `gps_speed = false` to keep the SOG and COG values supplied by the selected
 live-data source.
 
 ### Charts
@@ -164,16 +165,17 @@ width = 1600
 height = 800
 ```
 
-### Navigation panel
+### Plugins
 
 The navigation panel shows SOG, COG, wind data and the wind rose.
 
 ```toml
-[navigation_panel]
-enabled = true
+[plugins]
+navigation_panel = true
 ```
 
-Set `enabled = false` to disable the panel and its display.
+Set `navigation_panel = false` to disable the panel and its display. The
+`[input]` section still selects the one active network input source.
 
 ### Appearance
 

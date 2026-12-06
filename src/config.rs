@@ -14,8 +14,7 @@ pub struct AppConfig {
     pub fonts: FontConfig,
     pub appearance: AppearanceConfig,
     pub rendering: RenderingConfig,
-    pub navigation_panel: NavigationPanelConfig,
-    pub gps_speed: GpsSpeedConfig,
+    pub plugins: PluginsConfig,
     pub streaming: StreamingConfig,
     pub track: TrackConfig,
     pub collision: CollisionConfig,
@@ -199,14 +198,9 @@ pub struct TrackConfig {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
-pub struct GpsSpeedConfig {
-    pub enabled: bool,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(default)]
-pub struct NavigationPanelConfig {
-    pub enabled: bool,
+pub struct PluginsConfig {
+    pub navigation_panel: bool,
+    pub gps_speed: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -529,15 +523,12 @@ impl Default for TrackConfig {
     }
 }
 
-impl Default for GpsSpeedConfig {
+impl Default for PluginsConfig {
     fn default() -> Self {
-        Self { enabled: true }
-    }
-}
-
-impl Default for NavigationPanelConfig {
-    fn default() -> Self {
-        Self { enabled: true }
+        Self {
+            navigation_panel: true,
+            gps_speed: true,
+        }
     }
 }
 
@@ -693,21 +684,16 @@ address = \"0.0.0.0:10110\"
         assert_eq!(config.window.width, 1024);
         assert_eq!(config.window.height, 800);
         assert_eq!(config.rendering.tile_cache_size, 512);
-        assert!(config.gps_speed.enabled);
+        assert!(config.plugins.gps_speed);
         config.validate().unwrap();
     }
 
     #[test]
-    fn gps_speed_can_be_disabled() {
-        let config: AppConfig = toml::from_str("[gps_speed]\nenabled = false").unwrap();
-        assert!(!config.gps_speed.enabled);
-        config.validate().unwrap();
-    }
-
-    #[test]
-    fn navigation_panel_can_be_disabled() {
-        let config: AppConfig = toml::from_str("[navigation_panel]\nenabled = false").unwrap();
-        assert!(!config.navigation_panel.enabled);
+    fn plugins_can_be_disabled_separately() {
+        let config: AppConfig =
+            toml::from_str("[plugins]\nnavigation_panel = false\ngps_speed = true").unwrap();
+        assert!(!config.plugins.navigation_panel);
+        assert!(config.plugins.gps_speed);
         config.validate().unwrap();
     }
 
