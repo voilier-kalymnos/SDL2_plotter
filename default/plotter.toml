@@ -1,3 +1,6 @@
+[input]
+source = "signalk"
+
 [signalk]
 url = "ws://192.168.3.2/signalk/v1/stream?subscribe=none"
 
