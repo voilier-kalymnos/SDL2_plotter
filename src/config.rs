@@ -409,7 +409,7 @@ impl Default for Nmea0183Config {
 impl Default for SignalKConfig {
     fn default() -> Self {
         Self {
-            url: "ws://192.168.3.2/signalk/v1/stream?subscribe=none".into(),
+            url: "ws://192.168.3.2".into(),
             paths: SignalKPaths::default(),
         }
     }

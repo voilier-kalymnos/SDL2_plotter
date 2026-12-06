@@ -54,7 +54,8 @@ pub struct SignalKClient {
 impl SignalKClient {
     /// Se connecte (avec retry automatique) et cree le client
     pub async fn connect(config: SignalKConfig) -> Self {
-        let ws_stream = wait_for_signalk_connection(&config.url).await;
+        let url = stream_url(&config.url);
+        let ws_stream = wait_for_signalk_connection(&url).await;
         let (write, read) = ws_stream.split();
 
         SignalKClient {
@@ -64,7 +65,7 @@ impl SignalKClient {
             guard: FixGuard::default(),
             targets: HashMap::new(),
             self_context: None,
-            url: config.url,
+            url,
             paths: config.paths,
             ping_interval: PING_INTERVAL,
             silence_timeout: SILENCE_TIMEOUT,
@@ -468,6 +469,7 @@ async fn wait_for_signalk_connection(url: &str) -> WsStream {
                 );
                 return ws_stream;
             }
+
             Err(WsError::Http(response)) if response.status().as_u16() == 429 => {
                 let wait = response
                     .headers()
@@ -492,6 +494,17 @@ async fn wait_for_signalk_connection(url: &str) -> WsStream {
             }
         }
     }
+}
+
+fn stream_url(raw: &str) -> String {
+    let mut url = url::Url::parse(raw).expect("Signal K URL must be validated before connecting");
+    if url.path().is_empty() || url.path() == "/" {
+        url.set_path("/signalk/v1/stream");
+    }
+    if url.path() == "/signalk/v1/stream" && url.query().is_none() {
+        url.set_query(Some("subscribe=none"));
+    }
+    url.into()
 }
 
 // Tache dediee a signalk : connexion, souscription, reception des deltas,
@@ -1012,6 +1025,20 @@ mod tests {
         client.reconnect().await;
         assert_eq!(client.self_context.as_deref(), Some("vessels.urn:second"));
         server.abort();
+    }
+
+    #[test]
+    fn short_server_url_uses_the_standard_stream_endpoint() {
+        assert_eq!(
+            stream_url("ws://192.168.3.2"),
+            "ws://192.168.3.2/signalk/v1/stream?subscribe=none"
+        );
+    }
+
+    #[test]
+    fn explicit_stream_url_is_kept() {
+        let url = "ws://localhost/signalk/v1/stream?subscribe=none";
+        assert_eq!(stream_url(url), url);
     }
 
     #[test]
