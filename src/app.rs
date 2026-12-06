@@ -801,7 +801,8 @@ mod tests {
 
         // The AIS details window draws with a frame.
         let centre = plotter.session.state.position.unwrap_or((0.0, 0.0));
-        let mut ship = crate::ais::AisTarget::new("vessels.urn:mrn:imo:mmsi:232001001".into());
+        let mut ship =
+            crate::plugins::ais::AisTarget::new("vessels.urn:mrn:imo:mmsi:232001001".into());
         ship.position = Some(centre);
         ship.name = Some("SEA SPIRIT".into());
         ship.ship_type = Some(70);

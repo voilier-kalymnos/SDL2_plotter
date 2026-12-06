@@ -1,6 +1,6 @@
-use crate::ais::AisTarget;
 use crate::boat::BoatState;
 use crate::gps;
+use crate::plugins::ais::AisTarget;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RiskKind {

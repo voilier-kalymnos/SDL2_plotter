@@ -63,7 +63,7 @@ impl Plotter<'_> {
                 .iter()
                 .map(|risk| risk.position)
                 .collect();
-            shapes.extend(crate::ais::shapes_without(
+            shapes.extend(crate::plugins::ais::shapes_without(
                 &self.session.ais_targets,
                 &collision_positions,
             ));
@@ -76,7 +76,8 @@ impl Plotter<'_> {
                     .ais_targets
                     .iter()
                     .find(|target| target.position == Some(risk.position));
-                let uncertain = risk.kind == crate::collision::RiskKind::ProximityUncertain;
+                let uncertain =
+                    risk.kind == crate::plugins::collision::RiskKind::ProximityUncertain;
                 crate::overlay::Shape::Collision {
                     at: risk.position,
                     course: target.and_then(|target| target.course_over_ground),
@@ -126,9 +127,12 @@ impl Plotter<'_> {
                     .session
                     .collision_risks
                     .iter()
-                    .find(|risk| risk.kind == crate::collision::RiskKind::ProximityUncertain)
+                    .find(|risk| {
+                        risk.kind == crate::plugins::collision::RiskKind::ProximityUncertain
+                    })
                     .unwrap_or(first);
-                let uncertain = risk.kind == crate::collision::RiskKind::ProximityUncertain;
+                let uncertain =
+                    risk.kind == crate::plugins::collision::RiskKind::ProximityUncertain;
                 let message = if uncertain {
                     format!(
                         "PROXIMITE AIS INCERTAINE : {} — distance {:.2} NM",
@@ -193,13 +197,13 @@ impl Plotter<'_> {
         if let Some(target) = self.session.selected_ais_target() {
             let boat = &self.session.boat;
             let own = boat.fixed_at.map(|_| boat.position());
-            let rows = crate::ais::details(
+            let rows = crate::plugins::ais::details(
                 target,
                 own,
                 self.session.bearing_variation(),
                 std::time::Instant::now(),
             );
-            let style = crate::ais::shapes(std::slice::from_ref(target))
+            let style = crate::plugins::ais::shapes(std::slice::from_ref(target))
                 .first()
                 .and_then(|shape| match shape {
                     crate::overlay::Shape::Ais { style, .. } => Some(*style),

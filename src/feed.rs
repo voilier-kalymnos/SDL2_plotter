@@ -5,8 +5,8 @@
 
 use tokio::sync::{mpsc, watch};
 
-use crate::ais::AisTarget;
 use crate::boat::BoatState;
+use crate::plugins::ais::AisTarget;
 
 /// What a source sends: the boat state (latest value only), each new track
 /// position, and the AIS list (latest value only).

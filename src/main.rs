@@ -6,13 +6,11 @@
 // sudo apt install libsdl2-gfx-1.0-0
 
 mod action;
-mod ais;
 mod alarm;
 mod app;
 mod boat;
 mod buttombar;
 mod catalogue;
-mod collision;
 mod config;
 mod diagnostics;
 mod feed;

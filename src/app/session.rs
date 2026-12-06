@@ -10,13 +10,13 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::confirm_dialog::Confirmation;
-use crate::ais::AisTarget;
 use crate::boat::BoatState;
 use crate::catalogue::{Bounds, Catalogue, ChartFile, Choice, Request, Role};
-use crate::collision::{CollisionRisk, CollisionThresholds, RiskKind};
 use crate::config::CollisionConfig;
 use crate::mbtiles_renderer::MBTilesRenderer;
 use crate::mesure::Mesure;
+use crate::plugins::ais::AisTarget;
+use crate::plugins::collision::{CollisionRisk, CollisionThresholds, RiskKind};
 use crate::plugins::gps_speed::PositionSpeed;
 use crate::route::Route;
 use crate::state::State;
@@ -269,7 +269,7 @@ impl Session {
     /// valid fix there is no risk to compute.
     pub(super) fn update_collision_risks(&mut self) {
         self.collision_risks = if self.collision_enabled && self.state.ais_alarm_enabled {
-            crate::collision::risks(
+            crate::plugins::collision::risks(
                 self.boat,
                 &self.ais_targets,
                 CollisionThresholds {
@@ -333,7 +333,7 @@ impl Session {
             return false;
         }
         self.last_ais_expiry = now;
-        let changed = crate::ais::expire(&mut self.ais_targets, now);
+        let changed = crate::plugins::ais::expire(&mut self.ais_targets, now);
         self.forget_missing_selection();
         if changed {
             self.update_collision_risks();
@@ -779,8 +779,8 @@ fn log_fix_change(was_valid: bool, is_valid: bool) {
 #[cfg(test)]
 mod tests {
     use super::test_support::session;
-    use crate::ais::{AisTarget, TARGET_TIMEOUT};
     use crate::boat::BoatState;
+    use crate::plugins::ais::{AisTarget, TARGET_TIMEOUT};
     use std::time::{Duration, Instant};
 
     fn boat_at(lon: f64, lat: f64) -> BoatState {

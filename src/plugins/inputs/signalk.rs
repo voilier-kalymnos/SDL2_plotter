@@ -10,10 +10,10 @@ use tokio_tungstenite::{
     WebSocketStream,
 };
 
-use crate::ais::AisTarget;
 use crate::boat::{BoatState, FixGuard};
 use crate::config::{SignalKConfig, SignalKPaths};
 use crate::feed::LiveFeed;
+use crate::plugins::ais::AisTarget;
 /// A ping is sent after this long with no message.
 const PING_INTERVAL: Duration = Duration::from_secs(10);
 /// No message for this long (no pong to two pings): reconnect.
@@ -548,7 +548,7 @@ pub async fn run(config: SignalKConfig, feed: LiveFeed) {
             let mut ais_changed = summary.ais_changed;
             let now = Instant::now();
             if now.duration_since(last_eviction) >= Duration::from_secs(1) {
-                ais_changed |= crate::ais::bound(&mut signalk.targets, now);
+                ais_changed |= crate::plugins::ais::bound(&mut signalk.targets, now);
                 last_eviction = now;
             }
             if ais_changed {

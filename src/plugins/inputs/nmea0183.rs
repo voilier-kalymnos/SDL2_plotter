@@ -9,10 +9,10 @@ use std::time::{Duration, Instant};
 
 use std::collections::HashMap;
 
-use crate::ais::AisTarget;
 use crate::boat::{BoatState, FixGuard, HEADING_TIMEOUT};
 use crate::config::{Nmea0183Config, Transport};
 use crate::feed::LiveFeed;
+use crate::plugins::ais::AisTarget;
 
 /// With no RMC for this long, GGA and GLL give the position and VTG the
 /// speed and course.
@@ -124,7 +124,7 @@ impl Decoder {
 
     /// Applies `ais::bound`. Returns true when a target was removed.
     pub fn bound_ais(&mut self, now: Instant) -> bool {
-        crate::ais::bound(&mut self.targets, now)
+        crate::plugins::ais::bound(&mut self.targets, now)
     }
 
     /// Reads one line received at `now`. A line that fails a check (no
