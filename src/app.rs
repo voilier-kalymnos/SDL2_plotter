@@ -238,6 +238,7 @@ impl<'ttf> Plotter<'ttf> {
             width,
             &config.fonts,
             config.plugins.navigation_panel,
+            config.plugins.ais,
         )
         .map_err(anyhow::Error::msg)?;
         let buttombar = buttombar::Buttombar::new(ttf_context, width, height, &config.fonts)

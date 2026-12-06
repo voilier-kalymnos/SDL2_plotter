@@ -52,7 +52,7 @@ impl MenuBar {
     /// The menu bar. Layers are chosen in the chart manager and photos
     /// with the photo button, so the Charts menu holds the manager and the
     /// lock only.
-    pub fn new(navigation_panel_enabled: bool) -> Self {
+    pub fn new(navigation_panel_enabled: bool, ais_enabled: bool) -> Self {
         let charts = vec![
             entry("Chart manager...", AppAction::OpenChartManager),
             entry("Lock chart", AppAction::ToggleLock),
@@ -67,7 +67,7 @@ impl MenuBar {
                 entry("Navigation panel : D", AppAction::ToggleNavigationPanel),
             );
         }
-        let menus = vec![
+        let mut menus = vec![
             Menu {
                 title: "App",
                 entries: app_entries,
@@ -111,14 +111,6 @@ impl MenuBar {
                 ],
             },
             Menu {
-                title: "AIS",
-                entries: vec![
-                    entry("Show", AppAction::ShowAis),
-                    entry("Hide", AppAction::HideAis),
-                    entry("Enable/disable alarm", AppAction::ToggleAisAlarm),
-                ],
-            },
-            Menu {
                 title: "Mode",
                 entries: vec![
                     entry("Measurement", AppAction::SetMode(Mode::Measurement)),
@@ -143,6 +135,19 @@ impl MenuBar {
                 ],
             },
         ];
+        if ais_enabled {
+            menus.insert(
+                5,
+                Menu {
+                    title: "AIS",
+                    entries: vec![
+                        entry("Show", AppAction::ShowAis),
+                        entry("Hide", AppAction::HideAis),
+                        entry("Enable/disable alarm", AppAction::ToggleAisAlarm),
+                    ],
+                },
+            );
+        }
 
         MenuBar {
             menus,
@@ -238,12 +243,13 @@ impl<'ttf> Topbar<'ttf> {
         width: u32,
         font_config: &FontConfig,
         navigation_panel_enabled: bool,
+        ais_enabled: bool,
     ) -> Result<Self, String> {
         let font = ttf_context.load_font(&font_config.file, font_config.ui_size)?;
         Ok(Topbar {
             font,
             width,
-            bar: MenuBar::new(navigation_panel_enabled),
+            bar: MenuBar::new(navigation_panel_enabled, ais_enabled),
         })
     }
 
@@ -333,16 +339,22 @@ mod tests {
     use super::*;
 
     fn bar() -> MenuBar {
-        MenuBar::new(true)
+        MenuBar::new(true, true)
     }
 
     #[test]
     fn disabled_navigation_panel_is_not_in_the_app_menu() {
-        let bar = MenuBar::new(false);
+        let bar = MenuBar::new(false, true);
         assert!(bar.menus[0]
             .entries
             .iter()
             .all(|entry| entry.action != AppAction::ToggleNavigationPanel));
+    }
+
+    #[test]
+    fn disabled_ais_plugin_has_no_ais_menu() {
+        let bar = MenuBar::new(true, false);
+        assert!(bar.menus.iter().all(|menu| menu.title != "AIS"));
     }
 
     // Titles sit at x = index * ITEM_WIDTH; "Route" is the third menu.
