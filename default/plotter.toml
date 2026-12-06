@@ -3,6 +3,7 @@ navigation_panel = true
 gps_speed = true
 ais = true
 collision = true
+track = true
 
 [input]
 source = "signalk"

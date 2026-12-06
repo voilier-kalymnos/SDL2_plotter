@@ -203,6 +203,7 @@ pub struct PluginsConfig {
     pub gps_speed: bool,
     pub ais: bool,
     pub collision: bool,
+    pub track: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -530,6 +531,7 @@ impl Default for PluginsConfig {
             gps_speed: true,
             ais: true,
             collision: true,
+            track: true,
         }
     }
 }
@@ -688,6 +690,7 @@ address = \"0.0.0.0:10110\"
         assert!(config.plugins.gps_speed);
         assert!(config.plugins.ais);
         assert!(config.plugins.collision);
+        assert!(config.plugins.track);
         config.validate().unwrap();
     }
 

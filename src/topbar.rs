@@ -52,7 +52,7 @@ impl MenuBar {
     /// The menu bar. Layers are chosen in the chart manager and photos
     /// with the photo button, so the Charts menu holds the manager and the
     /// lock only.
-    pub fn new(navigation_panel_enabled: bool, ais_enabled: bool) -> Self {
+    pub fn new(navigation_panel_enabled: bool, ais_enabled: bool, track_enabled: bool) -> Self {
         let charts = vec![
             entry("Chart manager...", AppAction::OpenChartManager),
             entry("Lock chart", AppAction::ToggleLock),
@@ -87,16 +87,6 @@ impl MenuBar {
                     entry("Next Wp : N", AppAction::NextWaypoint),
                     entry("Show", AppAction::ShowRoute),
                     entry("Hide", AppAction::HideRoute),
-                ],
-            },
-            Menu {
-                title: "Track",
-                entries: vec![
-                    entry("Clear", AppAction::ClearTrack),
-                    entry("Export GPX", AppAction::ExportTrackGpx),
-                    entry("Import GPX", AppAction::ImportTrackGpx),
-                    entry("Show", AppAction::ShowTrack),
-                    entry("Hide", AppAction::HideTrack),
                 ],
             },
             Menu {
@@ -137,13 +127,28 @@ impl MenuBar {
         ];
         if ais_enabled {
             menus.insert(
-                5,
+                4,
                 Menu {
                     title: "AIS",
                     entries: vec![
                         entry("Show", AppAction::ShowAis),
                         entry("Hide", AppAction::HideAis),
                         entry("Enable/disable alarm", AppAction::ToggleAisAlarm),
+                    ],
+                },
+            );
+        }
+        if track_enabled {
+            menus.insert(
+                3,
+                Menu {
+                    title: "Track",
+                    entries: vec![
+                        entry("Clear", AppAction::ClearTrack),
+                        entry("Export GPX", AppAction::ExportTrackGpx),
+                        entry("Import GPX", AppAction::ImportTrackGpx),
+                        entry("Show", AppAction::ShowTrack),
+                        entry("Hide", AppAction::HideTrack),
                     ],
                 },
             );
@@ -244,12 +249,13 @@ impl<'ttf> Topbar<'ttf> {
         font_config: &FontConfig,
         navigation_panel_enabled: bool,
         ais_enabled: bool,
+        track_enabled: bool,
     ) -> Result<Self, String> {
         let font = ttf_context.load_font(&font_config.file, font_config.ui_size)?;
         Ok(Topbar {
             font,
             width,
-            bar: MenuBar::new(navigation_panel_enabled, ais_enabled),
+            bar: MenuBar::new(navigation_panel_enabled, ais_enabled, track_enabled),
         })
     }
 
@@ -339,12 +345,12 @@ mod tests {
     use super::*;
 
     fn bar() -> MenuBar {
-        MenuBar::new(true, true)
+        MenuBar::new(true, true, true)
     }
 
     #[test]
     fn disabled_navigation_panel_is_not_in_the_app_menu() {
-        let bar = MenuBar::new(false, true);
+        let bar = MenuBar::new(false, true, true);
         assert!(bar.menus[0]
             .entries
             .iter()
@@ -353,8 +359,14 @@ mod tests {
 
     #[test]
     fn disabled_ais_plugin_has_no_ais_menu() {
-        let bar = MenuBar::new(true, false);
+        let bar = MenuBar::new(true, false, true);
         assert!(bar.menus.iter().all(|menu| menu.title != "AIS"));
+    }
+
+    #[test]
+    fn disabled_track_plugin_has_no_track_menu() {
+        let bar = MenuBar::new(true, true, false);
+        assert!(bar.menus.iter().all(|menu| menu.title != "Track"));
     }
 
     // Titles sit at x = index * ITEM_WIDTH; "Route" is the third menu.

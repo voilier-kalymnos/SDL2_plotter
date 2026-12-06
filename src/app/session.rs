@@ -43,6 +43,7 @@ pub(crate) struct Session {
     position_speed: PositionSpeed,
     pub(crate) ais_enabled: bool,
     pub(crate) collision_enabled: bool,
+    pub(crate) track_enabled: bool,
     /// The AIS targets currently shown, as last published by the Signal K
     /// task and thinned by `expire_ais`.
     pub ais_targets: Vec<AisTarget>,
@@ -93,6 +94,7 @@ impl Session {
         position_speed_enabled: bool,
         ais_enabled: bool,
         collision_enabled: bool,
+        track_enabled: bool,
         collision_config: CollisionConfig,
     ) -> Self {
         let mut session = Session {
@@ -106,6 +108,7 @@ impl Session {
             position_speed: PositionSpeed::default(),
             ais_enabled,
             collision_enabled,
+            track_enabled,
             ais_targets: Vec::new(),
             selected_ais: None,
             collision_risks: Vec::new(),
@@ -731,6 +734,7 @@ pub(in crate::app) mod test_support {
             catalogue,
             chart_str,
             dir.join("export"),
+            true,
             true,
             true,
             true,

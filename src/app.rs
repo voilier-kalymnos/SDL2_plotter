@@ -239,6 +239,7 @@ impl<'ttf> Plotter<'ttf> {
             &config.fonts,
             config.plugins.navigation_panel,
             config.plugins.ais,
+            config.plugins.track,
         )
         .map_err(anyhow::Error::msg)?;
         let buttombar = buttombar::Buttombar::new(ttf_context, width, height, &config.fonts)
@@ -293,6 +294,7 @@ impl<'ttf> Plotter<'ttf> {
             config.plugins.gps_speed,
             config.plugins.ais,
             config.plugins.collision,
+            config.plugins.track,
             config.collision.clone(),
         );
 
@@ -485,12 +487,14 @@ impl<'ttf> Plotter<'ttf> {
         // redraw when it says so. The rules live on Track and Session.
         let now = Instant::now();
         while let Ok(position) = self.live.track.try_recv() {
-            if self.session.track.record(position, now) {
+            if self.session.track_enabled && self.session.track.record(position, now) {
                 stats.track_updates += 1;
                 self.dirty = true;
             }
         }
-        self.session.track.tick(now);
+        if self.session.track_enabled {
+            self.session.track.tick(now);
+        }
 
         if let Some(boat) =
             crate::feed::take_change(&mut self.live.boat, &mut self.boat_closed, "bateau")

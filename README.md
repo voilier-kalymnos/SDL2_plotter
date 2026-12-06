@@ -142,6 +142,7 @@ gps_speed = true
 navigation_panel = true
 ais = true
 collision = true
+track = true
 ```
 
 Set `gps_speed = false` to keep the SOG and COG values supplied by the selected
@@ -176,10 +177,13 @@ The navigation panel shows SOG, COG, wind data and the wind rose.
 navigation_panel = true
 ais = true
 collision = true
+track = true
 ```
 
 Set `navigation_panel = false` to disable the panel and its display. The
 `[input]` section still selects the one active network input source.
+
+Set `track = false` to disable track recording and the Track menu.
 
 ### Appearance
 

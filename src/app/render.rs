@@ -93,7 +93,7 @@ impl Plotter<'_> {
                 }
             }));
         }
-        if self.session.state.display_track {
+        if self.session.track_enabled && self.session.state.display_track {
             shapes.extend(self.session.track.shape(Some(self.session.boat.position())));
         }
         if self.session.state.display_waypoint {
