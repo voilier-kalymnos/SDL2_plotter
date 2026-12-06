@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SDL2 Plotter
+Comment=Marine chart plotter
+Exec=/usr/bin/sdl2-plotter
+Terminal=false
+Categories=Education;Science;Geography;
+StartupNotify=true

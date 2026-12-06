@@ -28,7 +28,7 @@ ais_course_over_ground = "navigation.courseOverGroundTrue"
 ais_speed_over_ground = "navigation.speedOverGround"
 
 [charts]
-directory = "map"
+directory = "~/map"
 default = "assets/OSM.mbtiles"
 
 [window]

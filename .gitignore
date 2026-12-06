@@ -1,4 +1,5 @@
 /target/
+/dist/
 
 # Charts are large and licensed separately; see WINDOWS_BUILD.md for test charts.
 /map/

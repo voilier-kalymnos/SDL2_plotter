@@ -10,7 +10,7 @@ use sdl2::event::Event;
 use sdl2::render::{Texture, TextureCreator};
 use sdl2::ttf::Sdl2TtfContext;
 use sdl2::video::WindowContext;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 mod actions;
@@ -41,6 +41,15 @@ use tools::Target;
 const LONG_CLICK: Duration = Duration::from_millis(500);
 const MOVE_TOLERANCE: i32 = 5;
 const DIAGNOSTICS_INTERVAL: Duration = Duration::from_secs(10);
+
+fn expand_user_path(path: &str) -> PathBuf {
+    let Some(relative) = path.strip_prefix("~/") else {
+        return PathBuf::from(path);
+    };
+    std::env::var_os("HOME")
+        .map(|home| PathBuf::from(home).join(relative))
+        .unwrap_or_else(|| PathBuf::from(path))
+}
 
 #[derive(Debug)]
 enum Mouse {
@@ -225,10 +234,12 @@ impl<'ttf> Plotter<'ttf> {
             }
         }
 
-        let catalogue = Catalogue::load(Path::new(&config.charts.directory), &files.chart_settings);
+        let chart_directory = expand_user_path(&config.charts.directory);
+        let catalogue = Catalogue::load(&chart_directory, &files.chart_settings);
         for line in catalogue.describe() {
             crate::diagnostics::record("INFO", line);
         }
+
         let state = state::State::new(&files.state, config.charts.default.clone())
             .map_err(anyhow::Error::msg)?;
         let renderer =

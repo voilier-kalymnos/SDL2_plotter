@@ -82,6 +82,32 @@ cargo build --release
 ./target/release/plotter
 ```
 
+### Debian package for Raspberry Pi
+
+The repository includes a package builder for Raspberry Pi OS or DietPi 64-bit.
+Run it on the target Raspberry Pi:
+
+```bash
+sudo apt install build-essential pkg-config libssl-dev dpkg-dev \
+  libsdl2-dev libsdl2-ttf-dev libsdl2-gfx-dev \
+  libgbm-dev libegl1-mesa-dev
+./packaging/build-deb.sh
+sudo apt install ./dist/sdl2-plotter_0.1.0_arm64.deb
+```
+
+The package installs the application in `/opt/sdl2-plotter` and adds the
+`sdl2-plotter` launcher command. It also adds **SDL2 Plotter** to the Raspberry
+Pi OS application menu. It includes the default configuration, font and `assets/OSM.mbtiles`. The
+package builder requires that chart file, or accepts another file through
+`PLOTTER_DEFAULT_CHART=/path/to/chart.mbtiles`. Additional charts can be
+copied into `$HOME/map`.
+
+Run the application from the graphical Raspberry Pi OS session:
+
+```bash
+sdl2-plotter
+```
+
 ## Configuration
 
 At first launch, `default/plotter.toml` is created with default values. It can then be edited without recompiling the application.
@@ -179,11 +205,13 @@ live-data source.
 
 ```toml
 [charts]
-directory = "map"
+directory = "~/map"
 default = "assets/OSM.mbtiles"
 ```
 
-Available charts are `.mbtiles` files stored in `directory`. The current chart selection is saved in `default/state.json`.
+The `~` prefix means the current user's home directory. Available charts are
+`.mbtiles` files stored in `~/map`. The current chart selection is saved in
+`default/state.json`.
 
 ### Window
 
