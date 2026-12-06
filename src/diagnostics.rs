@@ -119,6 +119,16 @@ pub fn init(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Changes the minimum level after the configuration has been loaded.
+pub fn set_min_level(level: Level) {
+    if let Some(logger) = LOGGER.get() {
+        logger
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .min_level = level;
+    }
+}
+
 pub fn record(level: &str, message: impl std::fmt::Display) {
     let message = message.to_string();
     match LOGGER.get() {

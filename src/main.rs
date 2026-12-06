@@ -66,6 +66,11 @@ async fn main() -> anyhow::Result<()> {
 
 async fn run() -> anyhow::Result<()> {
     let config = config::AppConfig::load_or_create(std::path::Path::new(DEFAULT_PLOTTER))?;
+    let log_level = diagnostics::Level::parse(&config.diagnostics.level)
+        .expect("diagnostics.level was validated when the configuration loaded");
+    if std::env::var_os(diagnostics::LEVEL_ENV_VAR).is_none() {
+        diagnostics::set_min_level(log_level);
+    }
     let mut sdl = screen::MoteurSdl::init().map_err(anyhow::Error::msg)?;
     diagnostics::record("INFO", "SDL initialisé");
     let mut screen = screen::Screen::new(

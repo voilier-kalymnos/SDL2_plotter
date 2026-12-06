@@ -15,9 +15,17 @@ pub struct AppConfig {
     pub appearance: AppearanceConfig,
     pub rendering: RenderingConfig,
     pub plugins: PluginsConfig,
+    pub diagnostics: DiagnosticsConfig,
     pub streaming: StreamingConfig,
     pub track: TrackConfig,
     pub collision: CollisionConfig,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
+pub struct DiagnosticsConfig {
+    /// Lowest level written to `plotter.log`.
+    pub level: String,
 }
 
 /// Where live boat data comes from. One source at a time, chosen at start.
@@ -317,6 +325,9 @@ impl AppConfig {
     }
 
     fn validate(&self) -> anyhow::Result<()> {
+        if crate::diagnostics::Level::parse(&self.diagnostics.level).is_none() {
+            bail!("diagnostics.level doit être debug, info, warn, error ou panic");
+        }
         if self.charts.directory.is_empty() || self.charts.default.is_empty() {
             bail!("charts.directory et charts.default ne peuvent pas être vides");
         }
@@ -395,6 +406,14 @@ fn is_host_and_port(address: &str) -> bool {
             && !host.contains([':', ' ', '[', ']'])
             && port.parse::<u16>().is_ok_and(|port| port > 0)
     })
+}
+
+impl Default for DiagnosticsConfig {
+    fn default() -> Self {
+        Self {
+            level: "info".into(),
+        }
+    }
 }
 
 impl Default for Nmea0183Config {
@@ -578,6 +597,7 @@ mod tests {
     fn a_config_without_an_input_table_reads_signal_k() {
         let config: AppConfig = toml::from_str("").unwrap();
         assert_eq!(config.input.source, InputSource::Signalk);
+        assert_eq!(config.diagnostics.level, "info");
         assert_eq!(config.nmea0183.transport, Transport::Tcp);
         assert_eq!(config.nmea0183.address, "127.0.0.1:10110");
         assert_eq!(config.signalk.paths.heading, "navigation.headingTrue");
@@ -601,6 +621,13 @@ address = \"0.0.0.0:10110\"
         assert_eq!(config.nmea0183.transport, Transport::Udp);
         assert_eq!(config.nmea0183.address, "0.0.0.0:10110");
         config.validate().unwrap();
+    }
+
+    #[test]
+    fn an_unknown_diagnostics_level_is_rejected() {
+        let mut config = AppConfig::default();
+        config.diagnostics.level = "verbose".into();
+        assert!(config.validate().is_err());
     }
 
     #[test]

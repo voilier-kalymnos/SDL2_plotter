@@ -111,6 +111,17 @@ Each plugin can be enabled or disabled separately. The magnetic plugin controls
 magnetic bearings and its menu entry. The magnetic model remains available to
 convert a magnetic heading received from an input source into a true heading.
 
+### Diagnostics
+
+```toml
+[diagnostics]
+level = "info"   # "debug", "info", "warn", "error" or "panic"
+```
+
+This setting selects the lowest level written to `plotter.log`. The default is
+`info`. The `PLOTTER_LOG` environment variable remains available for temporary
+overrides during development.
+
 ### Signal K
 
 ```toml

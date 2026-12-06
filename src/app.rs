@@ -99,6 +99,7 @@ pub(crate) struct Plotter<'ttf> {
     /// The collision markers blink: shown while this is true.
     alarm_blink_on: bool,
     last_alarm_blink: Instant,
+    last_alarm_sound: Instant,
     /// The alarm last announced: `Some(true)` for a target without motion
     /// data, `Some(false)` for a predicted CPA, `None` for no alarm.
     last_alarm_kind: Option<bool>,
@@ -333,6 +334,7 @@ impl<'ttf> Plotter<'ttf> {
             alarm_sound,
             alarm_blink_on: true,
             last_alarm_blink: Instant::now(),
+            last_alarm_sound: Instant::now(),
             last_alarm_kind: None,
         })
     }
@@ -348,6 +350,7 @@ impl<'ttf> Plotter<'ttf> {
                 if let Some(sound) = &mut self.alarm_sound {
                     sound.beep(uncertain);
                 }
+                self.last_alarm_sound = now;
                 crate::diagnostics::record(
                     "WARN",
                     if uncertain {
@@ -358,6 +361,12 @@ impl<'ttf> Plotter<'ttf> {
                 );
             }
             self.dirty = true;
+        }
+        if active && now.duration_since(self.last_alarm_sound) >= Duration::from_secs(3) {
+            self.last_alarm_sound = now;
+            if let Some(sound) = &mut self.alarm_sound {
+                sound.beep(self.session.collision_alarm_is_uncertain());
+            }
         }
         if active && now.duration_since(self.last_alarm_blink) >= Duration::from_millis(500) {
             self.last_alarm_blink = now;

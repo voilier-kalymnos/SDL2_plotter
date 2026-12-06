@@ -6,6 +6,9 @@ collision = true
 track = true
 magnetic = true
 
+[diagnostics]
+level = "info"
+
 [input]
 source = "signalk"
 
