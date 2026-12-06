@@ -1,7 +1,7 @@
 //! Magnetic variation from the World Magnetic Model (WMM2025).
 //!
 //! Notice under 17 U.S.C. 403: the WMM2025 coefficients in
-//! `magnetic/WMM.COF` are a work of the US Government (NOAA National
+//! `magnetic_data/WMM.COF` are a work of the US Government (NOAA National
 //! Centers for Environmental Information), not subject to copyright
 //! protection in the United States (17 U.S.C. 105).
 //!
@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
 /// The coefficient file as NOAA publishes it.
-const COEFFICIENTS: &str = include_str!("magnetic/WMM.COF");
+const COEFFICIENTS: &str = include_str!("magnetic_data/WMM.COF");
 /// The model's degree and order.
 const DEGREE: usize = 12;
 /// The first and last valid years: 2025.0 up to the end of 2029.
@@ -306,7 +306,7 @@ mod tests {
 
     /// The official NOAA test file: year, height (km), latitude, longitude,
     /// declination (degrees), ..., H (nT) in column 7.
-    const TEST_VALUES: &str = include_str!("magnetic/WMM2025_TestValues.txt");
+    const TEST_VALUES: &str = include_str!("magnetic_data/WMM2025_TestValues.txt");
 
     fn rows() -> Vec<[f64; 7]> {
         TEST_VALUES

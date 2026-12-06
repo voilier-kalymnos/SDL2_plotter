@@ -44,6 +44,7 @@ pub(crate) struct Session {
     pub(crate) ais_enabled: bool,
     pub(crate) collision_enabled: bool,
     pub(crate) track_enabled: bool,
+    pub(crate) magnetic_plugin_enabled: bool,
     /// The AIS targets currently shown, as last published by the Signal K
     /// task and thinned by `expire_ais`.
     pub ais_targets: Vec<AisTarget>,
@@ -95,8 +96,13 @@ impl Session {
         ais_enabled: bool,
         collision_enabled: bool,
         track_enabled: bool,
+        magnetic_enabled: bool,
         collision_config: CollisionConfig,
     ) -> Self {
+        let mut state = state;
+        if !magnetic_enabled {
+            state.magnetic = false;
+        }
         let mut session = Session {
             chart_drag: (0, 0),
             renderer,
@@ -109,6 +115,7 @@ impl Session {
             ais_enabled,
             collision_enabled,
             track_enabled,
+            magnetic_plugin_enabled: magnetic_enabled,
             ais_targets: Vec::new(),
             selected_ais: None,
             collision_risks: Vec::new(),
@@ -189,12 +196,15 @@ impl Session {
     /// The variation in use: the live one, else the magnetic model's at the
     /// boat (or, before the first fix, at the chart centre). The model's
     /// date is the GPS date while the fix is valid, else the system clock.
-    pub fn variation(&self) -> Option<crate::magnetic::Variation> {
+    pub fn variation(&self) -> Option<crate::plugins::magnetic::Variation> {
         self.variation_on(chrono::Utc::now().date_naive())
     }
 
     /// `variation` with the system clock's date given as `today`.
-    pub fn variation_on(&self, today: chrono::NaiveDate) -> Option<crate::magnetic::Variation> {
+    pub fn variation_on(
+        &self,
+        today: chrono::NaiveDate,
+    ) -> Option<crate::plugins::magnetic::Variation> {
         let position = if self.boat.fixed_at.is_some() {
             Some(self.boat.position())
         } else {
@@ -205,9 +215,9 @@ impl Session {
             .gps_date
             .filter(|_| self.boat.position_valid)
             .unwrap_or(today);
-        let year = crate::magnetic::decimal_year(date);
-        crate::magnetic::warn_once_outside_model(year);
-        crate::magnetic::in_use(self.boat.variation, position, year)
+        let year = crate::plugins::magnetic::decimal_year(date);
+        crate::plugins::magnetic::warn_once_outside_model(year);
+        crate::plugins::magnetic::in_use(self.boat.variation, position, year)
     }
 
     /// The variation to show own-boat bearings in magnetic, or `None` for
@@ -216,8 +226,9 @@ impl Session {
     pub fn bearing_variation(&self) -> Option<f64> {
         self.state
             .magnetic
-            .then(|| self.variation())
-            .flatten()
+            .then_some(())
+            .and_then(|_| self.variation())
+            .filter(|_| self.magnetic_plugin_enabled)
             .map(|variation| variation.degrees)
     }
 
@@ -226,7 +237,9 @@ impl Session {
     pub fn motion_text(&self) -> String {
         let variation = self.bearing_variation();
         let text = |radians: Option<f64>| match radians {
-            Some(radians) => crate::magnetic::bearing_text(radians.to_degrees(), variation),
+            Some(radians) => {
+                crate::plugins::magnetic::bearing_text(radians.to_degrees(), variation)
+            }
             None => "--".to_string(),
         };
         format!(
@@ -738,6 +751,7 @@ pub(in crate::app) mod test_support {
             true,
             true,
             true,
+            true,
             CollisionConfig::default(),
         );
         Fixture {
@@ -840,7 +854,7 @@ mod tests {
         let heading = fx.session.boat.heading.unwrap().to_degrees();
         assert!((heading - 95.0).abs() < 1e-9, "{heading}");
         let variation = fx.session.variation().unwrap();
-        assert_eq!(variation.source, crate::magnetic::Source::Live);
+        assert_eq!(variation.source, crate::plugins::magnetic::Source::Live);
         fx.finish();
     }
 
@@ -852,7 +866,7 @@ mod tests {
         let heading = fx.session.boat.heading.unwrap().to_degrees();
         assert!((heading - (100.0 - 17.49)).abs() < 0.02, "{heading}");
         let variation = fx.session.variation().unwrap();
-        assert_eq!(variation.source, crate::magnetic::Source::Model);
+        assert_eq!(variation.source, crate::plugins::magnetic::Source::Model);
         fx.finish();
     }
 
@@ -926,11 +940,11 @@ mod tests {
         let clock = chrono::NaiveDate::from_ymd_opt(2031, 1, 1).unwrap();
         // With a valid fix the GPS date (2027) wins over the clock (2031).
         let source = fx.session.variation_on(clock).unwrap().source;
-        assert_eq!(source, crate::magnetic::Source::Model);
+        assert_eq!(source, crate::plugins::magnetic::Source::Model);
         // With the fix lost the clock gives the date: past the model.
         fx.session.boat.position_valid = false;
         let source = fx.session.variation_on(clock).unwrap().source;
-        assert_eq!(source, crate::magnetic::Source::ModelExpired);
+        assert_eq!(source, crate::plugins::magnetic::Source::ModelExpired);
         fx.finish();
     }
 

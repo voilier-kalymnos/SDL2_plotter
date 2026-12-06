@@ -95,6 +95,22 @@ source = "signalk"   # "signalk", "nmea0183" or "nmea2k" (not supported yet)
 
 The app reads live boat data from one source, chosen at start. With no `[input]` table, it reads Signal K. With `nmea2k`, an unknown word, or a bad setting in the chosen source's table (URL, address, talker), it logs an ERROR and runs with no live data: an input setting never stops the start.
 
+### Plugins
+
+```toml
+[plugins]
+navigation_panel = true
+gps_speed = true
+ais = true
+collision = true
+track = true
+magnetic = true
+```
+
+Each plugin can be enabled or disabled separately. The magnetic plugin controls
+magnetic bearings and its menu entry. The magnetic model remains available to
+convert a magnetic heading received from an input source into a true heading.
+
 ### Signal K
 
 ```toml
@@ -245,7 +261,7 @@ The bottom bar shows `COG 057°T  HDG 095°T`. The COG shows only with a fix and
 
 Deviation is not applied: a magnetic bearing is not a compass bearing.
 
-Notice under 17 U.S.C. 403: the WMM2025 coefficients (`src/magnetic/WMM.COF`) are a work of the US Government (NOAA National Centers for Environmental Information) and are not subject to copyright protection in the United States.
+Notice under 17 U.S.C. 403: the WMM2025 coefficients (`src/plugins/magnetic_data/WMM.COF`) are a work of the US Government (NOAA National Centers for Environmental Information) and are not subject to copyright protection in the United States.
 
 ### Collision alarm
 

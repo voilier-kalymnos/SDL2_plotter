@@ -4,6 +4,7 @@ gps_speed = true
 ais = true
 collision = true
 track = true
+magnetic = true
 
 [input]
 source = "signalk"

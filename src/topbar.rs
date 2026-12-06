@@ -52,7 +52,12 @@ impl MenuBar {
     /// The menu bar. Layers are chosen in the chart manager and photos
     /// with the photo button, so the Charts menu holds the manager and the
     /// lock only.
-    pub fn new(navigation_panel_enabled: bool, ais_enabled: bool, track_enabled: bool) -> Self {
+    pub fn new(
+        navigation_panel_enabled: bool,
+        ais_enabled: bool,
+        track_enabled: bool,
+        magnetic_enabled: bool,
+    ) -> Self {
         let charts = vec![
             entry("Chart manager...", AppAction::OpenChartManager),
             entry("Lock chart", AppAction::ToggleLock),
@@ -153,7 +158,12 @@ impl MenuBar {
                 },
             );
         }
-
+        if !magnetic_enabled {
+            if let Some(menu) = menus.iter_mut().find(|menu| menu.title == "Orientation") {
+                menu.entries
+                    .retain(|entry| entry.action != AppAction::ToggleMagnetic);
+            }
+        }
         MenuBar {
             menus,
             open: None,
@@ -250,12 +260,18 @@ impl<'ttf> Topbar<'ttf> {
         navigation_panel_enabled: bool,
         ais_enabled: bool,
         track_enabled: bool,
+        magnetic_enabled: bool,
     ) -> Result<Self, String> {
         let font = ttf_context.load_font(&font_config.file, font_config.ui_size)?;
         Ok(Topbar {
             font,
             width,
-            bar: MenuBar::new(navigation_panel_enabled, ais_enabled, track_enabled),
+            bar: MenuBar::new(
+                navigation_panel_enabled,
+                ais_enabled,
+                track_enabled,
+                magnetic_enabled,
+            ),
         })
     }
 
@@ -345,12 +361,12 @@ mod tests {
     use super::*;
 
     fn bar() -> MenuBar {
-        MenuBar::new(true, true, true)
+        MenuBar::new(true, true, true, true)
     }
 
     #[test]
     fn disabled_navigation_panel_is_not_in_the_app_menu() {
-        let bar = MenuBar::new(false, true, true);
+        let bar = MenuBar::new(false, true, true, true);
         assert!(bar.menus[0]
             .entries
             .iter()
@@ -359,13 +375,27 @@ mod tests {
 
     #[test]
     fn disabled_ais_plugin_has_no_ais_menu() {
-        let bar = MenuBar::new(true, false, true);
+        let bar = MenuBar::new(true, false, true, true);
         assert!(bar.menus.iter().all(|menu| menu.title != "AIS"));
     }
 
     #[test]
+    fn disabled_magnetic_plugin_has_no_magnetic_bearings_entry() {
+        let bar = MenuBar::new(true, true, true, false);
+        let orientation = bar
+            .menus
+            .iter()
+            .find(|menu| menu.title == "Orientation")
+            .unwrap();
+        assert!(orientation
+            .entries
+            .iter()
+            .all(|entry| entry.action != AppAction::ToggleMagnetic));
+    }
+
+    #[test]
     fn disabled_track_plugin_has_no_track_menu() {
-        let bar = MenuBar::new(true, true, false);
+        let bar = MenuBar::new(true, true, false, true);
         assert!(bar.menus.iter().all(|menu| menu.title != "Track"));
     }
 

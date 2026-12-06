@@ -204,6 +204,7 @@ pub struct PluginsConfig {
     pub ais: bool,
     pub collision: bool,
     pub track: bool,
+    pub magnetic: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -532,6 +533,7 @@ impl Default for PluginsConfig {
             ais: true,
             collision: true,
             track: true,
+            magnetic: true,
         }
     }
 }
@@ -579,6 +581,7 @@ mod tests {
         assert_eq!(config.nmea0183.transport, Transport::Tcp);
         assert_eq!(config.nmea0183.address, "127.0.0.1:10110");
         assert_eq!(config.signalk.paths.heading, "navigation.headingTrue");
+        assert!(config.plugins.magnetic);
         assert_eq!(config.appearance.boat_color, [255, 0, 0, 255]);
         assert_eq!(config.appearance.boat_no_fix_color, [128, 128, 128, 255]);
     }

@@ -137,7 +137,7 @@ pub fn details(
         let (distance, bearing) = crate::gps::distance_bearing_nm(own, at);
         format!(
             "{distance:.2} NM, bearing {}",
-            crate::magnetic::bearing_text(bearing, variation)
+            crate::plugins::magnetic::bearing_text(bearing, variation)
         )
     });
     let rows: [(&'static str, Option<String>); 15] = [
@@ -171,13 +171,13 @@ pub fn details(
             "Course",
             target
                 .course_over_ground
-                .map(|course| crate::magnetic::bearing_text(course.to_degrees(), None)),
+                .map(|course| crate::plugins::magnetic::bearing_text(course.to_degrees(), None)),
         ),
         (
             "Heading",
             target
                 .heading
-                .map(|heading| crate::magnetic::bearing_text(heading.to_degrees(), None)),
+                .map(|heading| crate::plugins::magnetic::bearing_text(heading.to_degrees(), None)),
         ),
         ("Size", size),
         ("Draught", target.draught_m.map(|d| format!("{d:.1} m"))),

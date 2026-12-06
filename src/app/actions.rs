@@ -257,7 +257,10 @@ impl Session {
                 self.state.heading_up = true;
                 self.state.course_up = false;
             }
-            AppAction::ToggleMagnetic => self.state.magnetic = !self.state.magnetic,
+            AppAction::ToggleMagnetic if self.magnetic_plugin_enabled => {
+                self.state.magnetic = !self.state.magnetic
+            }
+            AppAction::ToggleMagnetic => {}
         }
 
         self.sync_view();

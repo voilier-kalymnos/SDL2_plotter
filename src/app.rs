@@ -240,6 +240,7 @@ impl<'ttf> Plotter<'ttf> {
             config.plugins.navigation_panel,
             config.plugins.ais,
             config.plugins.track,
+            config.plugins.magnetic,
         )
         .map_err(anyhow::Error::msg)?;
         let buttombar = buttombar::Buttombar::new(ttf_context, width, height, &config.fonts)
@@ -295,6 +296,7 @@ impl<'ttf> Plotter<'ttf> {
             config.plugins.ais,
             config.plugins.collision,
             config.plugins.track,
+            config.plugins.magnetic,
             config.collision.clone(),
         );
 

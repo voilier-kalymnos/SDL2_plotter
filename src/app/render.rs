@@ -267,7 +267,10 @@ impl Plotter<'_> {
             Some((dist_wp, bearing_wp, dist_total)) => format!(
                 "From Boat to Next Waypoint :  {:.1} Mn   {} / DTD : {:.1} Mn",
                 dist_wp,
-                crate::magnetic::bearing_text(bearing_wp, self.session.bearing_variation()),
+                crate::plugins::magnetic::bearing_text(
+                    bearing_wp,
+                    self.session.bearing_variation(),
+                ),
                 dist_total
             ),
             None => self.session.route.show_route_len(),
@@ -296,7 +299,7 @@ impl Plotter<'_> {
         };
         if self.session.state.magnetic {
             message_right += " / ";
-            message_right += &crate::magnetic::bar_text(self.session.variation());
+            message_right += &crate::plugins::magnetic::bar_text(self.session.variation());
         }
         self.buttombar
             .show(&mut screen.canvas, chart, "", &message_right);

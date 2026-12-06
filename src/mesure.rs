@@ -122,7 +122,7 @@ impl Mesure {
 
 /// `12.3 Mn 045°T`, or metres below one nautical mile.
 fn readout(distance: f64, bearing: f64, variation: Option<f64>) -> String {
-    let bearing = crate::magnetic::bearing_text(bearing, variation);
+    let bearing = crate::plugins::magnetic::bearing_text(bearing, variation);
     if distance >= 1.0 {
         format!("{distance:.1} Mn {bearing}")
     } else {

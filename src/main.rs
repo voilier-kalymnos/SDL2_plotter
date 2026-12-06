@@ -17,7 +17,6 @@ mod feed;
 mod geo_data;
 mod gps;
 mod gpx;
-mod magnetic;
 mod mbtiles_renderer;
 mod mesure;
 mod overlay;
@@ -110,9 +109,11 @@ async fn run() -> anyhow::Result<()> {
         alarm_sound,
         app::Files::default(),
     )?;
-    let today = magnetic::decimal_year(chrono::Utc::now().date_naive());
-    if let Some(warning) = magnetic::start_warning(today) {
-        diagnostics::record("WARN", warning);
+    let today = plugins::magnetic::decimal_year(chrono::Utc::now().date_naive());
+    if config.plugins.magnetic {
+        if let Some(warning) = plugins::magnetic::start_warning(today) {
+            diagnostics::record("WARN", warning);
+        }
     }
     diagnostics::record("INFO", "Application initialisée");
     plotter.main_loop(
