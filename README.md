@@ -1,6 +1,9 @@
 # SDL2 Plotter
 
 SDL2 Plotter is a marine navigation application written in Rust. It displays MBTiles charts, vessel data and AIS targets received from a Signal K server, together with routes, tracks and waypoints.
+
+Development rules and architecture conventions are summarized in
+[`docs/development-practices.md`](docs/development-practices.md).
 The principles that led me to write this program are:
 
 1/ Optimize code execution using a compiled language (Rust)
