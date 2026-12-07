@@ -35,7 +35,7 @@ directory = "~/map"
 default = "assets/OSM.mbtiles"
 
 [window]
-title = "KALYMNOS"
+title = "SDL2 Plotter"
 fullscreen = true
 width = 1600
 height = 800
