@@ -141,6 +141,15 @@ impl Default for Files {
     }
 }
 
+impl Files {
+    pub(crate) fn from_config(config: &AppConfig) -> Self {
+        Self {
+            export: expand_user_path(&config.paths.gpx_directory),
+            ..Self::default()
+        }
+    }
+}
+
 /// Counters for the loop statistics logged every `DIAGNOSTICS_INTERVAL`.
 struct LoopStats {
     last_diagnostics: Instant,

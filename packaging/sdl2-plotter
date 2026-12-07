@@ -4,7 +4,7 @@ set -eu
 INSTALL_DIR=/opt/sdl2-plotter
 DATA_DIR="${XDG_DATA_HOME:-"$HOME/.local/share"}/sdl2-plotter"
 
-mkdir -p "$DATA_DIR/default" "$HOME/map" "$DATA_DIR/settings" "$DATA_DIR/export"
+mkdir -p "$DATA_DIR/default" "$HOME/map" "$HOME/gpx" "$DATA_DIR/settings" "$DATA_DIR/export"
 
 if [ ! -e "$DATA_DIR/assets" ]; then
     ln -s "$INSTALL_DIR/assets" "$DATA_DIR/assets"

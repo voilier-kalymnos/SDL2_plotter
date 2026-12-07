@@ -112,7 +112,7 @@ async fn run() -> anyhow::Result<()> {
         &config,
         streamer,
         alarm_sound,
-        app::Files::default(),
+        app::Files::from_config(&config),
     )?;
     let today = plugins::magnetic::decimal_year(chrono::Utc::now().date_naive());
     if config.plugins.magnetic {

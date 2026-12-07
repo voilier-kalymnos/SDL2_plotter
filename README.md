@@ -148,6 +148,30 @@ This setting selects the lowest level written to `plotter.log`. The default is
 `info`. The `PLOTTER_LOG` environment variable remains available for temporary
 overrides during development.
 
+### GPX files
+
+```toml
+[paths]
+gpx_directory = "~/gpx"
+```
+
+This directory is used for GPX import and export. The `~` prefix means the
+current user's home directory. With the default configuration, GPX files are
+stored in:
+
+```text
+/home/<user>/gpx
+```
+
+Create the directory if needed:
+
+```bash
+mkdir -p ~/gpx
+```
+
+The Route, Track and Waypoints menus use this directory for GPX export and
+import.
+
 ### Signal K
 
 ```toml
@@ -212,6 +236,23 @@ default = "assets/OSM.mbtiles"
 The `~` prefix means the current user's home directory. Available charts are
 `.mbtiles` files stored in `~/map`. The current chart selection is saved in
 `default/state.json`.
+
+The chart directory is:
+
+```text
+/home/<user>/map
+```
+
+Copy charts into it with:
+
+```bash
+mkdir -p ~/map
+cp /path/to/chart.mbtiles ~/map/
+```
+
+The application scans the directory at startup. Large MBTiles files are not
+included in the source repository. The Debian package includes only the small
+default `OSM.mbtiles` chart.
 
 ### Window
 

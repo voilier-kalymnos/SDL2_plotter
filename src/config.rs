@@ -16,6 +16,7 @@ pub struct AppConfig {
     pub rendering: RenderingConfig,
     pub plugins: PluginsConfig,
     pub diagnostics: DiagnosticsConfig,
+    pub paths: PathsConfig,
     pub streaming: StreamingConfig,
     pub track: TrackConfig,
     pub collision: CollisionConfig,
@@ -26,6 +27,13 @@ pub struct AppConfig {
 pub struct DiagnosticsConfig {
     /// Lowest level written to `plotter.log`.
     pub level: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
+pub struct PathsConfig {
+    /// Directory used for GPX import and export.
+    pub gpx_directory: String,
 }
 
 /// Where live boat data comes from. One source at a time, chosen at start.
@@ -328,6 +336,9 @@ impl AppConfig {
         if crate::diagnostics::Level::parse(&self.diagnostics.level).is_none() {
             bail!("diagnostics.level doit être debug, info, warn, error ou panic");
         }
+        if self.paths.gpx_directory.trim().is_empty() {
+            bail!("paths.gpx_directory ne peut pas être vide");
+        }
         if self.charts.directory.is_empty() || self.charts.default.is_empty() {
             bail!("charts.directory et charts.default ne peuvent pas être vides");
         }
@@ -412,6 +423,14 @@ impl Default for DiagnosticsConfig {
     fn default() -> Self {
         Self {
             level: "info".into(),
+        }
+    }
+}
+
+impl Default for PathsConfig {
+    fn default() -> Self {
+        Self {
+            gpx_directory: "~/gpx".into(),
         }
     }
 }
@@ -598,6 +617,7 @@ mod tests {
         let config: AppConfig = toml::from_str("").unwrap();
         assert_eq!(config.input.source, InputSource::Signalk);
         assert_eq!(config.diagnostics.level, "info");
+        assert_eq!(config.paths.gpx_directory, "~/gpx");
         assert_eq!(config.nmea0183.transport, Transport::Tcp);
         assert_eq!(config.nmea0183.address, "127.0.0.1:10110");
         assert_eq!(config.signalk.paths.heading, "navigation.headingTrue");
@@ -627,6 +647,13 @@ address = \"0.0.0.0:10110\"
     fn an_unknown_diagnostics_level_is_rejected() {
         let mut config = AppConfig::default();
         config.diagnostics.level = "verbose".into();
+        assert!(config.validate().is_err());
+    }
+
+    #[test]
+    fn an_empty_gpx_directory_is_rejected() {
+        let mut config = AppConfig::default();
+        config.paths.gpx_directory = " ".into();
         assert!(config.validate().is_err());
     }
 
