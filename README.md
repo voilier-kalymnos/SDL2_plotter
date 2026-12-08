@@ -95,7 +95,7 @@ sudo apt install build-essential pkg-config libssl-dev dpkg-dev \
   libsdl2-dev libsdl2-ttf-dev libsdl2-gfx-dev \
   libgbm-dev libegl1-mesa-dev
 ./packaging/build-deb.sh
-sudo apt install ./dist/sdl2-plotter_0.1.0_arm64.deb
+sudo apt install ./dist/sdl2-plotter_0.1.1_arm64.deb
 ```
 
 The package installs the application in `/opt/sdl2-plotter` and adds the
