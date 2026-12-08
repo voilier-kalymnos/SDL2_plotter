@@ -365,6 +365,34 @@ proximity_nm = 2.0
 `proximity_nm` starts a separate, orange alarm when a target is this close and
 sends no valid SOG (speed over ground) or COG (course over ground).
 
+### Keyboard shortcuts
+
+These shortcuts apply when no text field or dialog has keyboard focus.
+
+| Key | Action |
+| --- | --- |
+| Arrow keys | Pan the chart by 100 pixels |
+| `Shift` + Arrow keys | Pan the chart by 1000 pixels |
+| Numeric keypad `+` | Zoom in |
+| Numeric keypad `-` | Zoom out |
+| `F` | Toggle boat following |
+| `L` | Lock or unlock the current chart |
+| `I` | Select the next photo or chart source |
+| `C` | Open the chart manager |
+| `Ctrl` + `C` | Use course-up orientation |
+| `Ctrl` + `N` | Use north-up orientation |
+| `Tab` | Change editing mode |
+| `P` | Select the previous waypoint |
+| `N` | Select the next waypoint |
+| `W` | Add a waypoint at the boat position |
+| `B` | Toggle the active route destination |
+| `D` | Show or hide the navigation panel |
+| `Ctrl` + `H` | Minimize the application window |
+| `Escape` | Close the selected AIS target or clear the measurement |
+
+`D` is available only when the navigation panel plugin is enabled. Arrow
+movement uses the same pan action as mouse and tablet control.
+
 ### Network streaming
 
 The MJPEG stream can be viewed in a browser on a local computer or tablet:
