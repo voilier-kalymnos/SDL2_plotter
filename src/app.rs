@@ -102,7 +102,7 @@ pub(crate) struct Plotter<'ttf> {
     /// The source's boat or AIS channel closed and that was logged.
     boat_closed: bool,
     ais_closed: bool,
-    streamer: Option<crate::stream::Streamer>,
+    streamer: Option<crate::plugins::stream::Streamer>,
     /// The alarm beep; `None` when the machine has no audio.
     alarm_sound: Option<crate::alarm::AlarmSound>,
     /// The collision markers blink: shown while this is true.
@@ -207,7 +207,7 @@ impl<'ttf> Plotter<'ttf> {
         width: u32,
         height: u32,
         config: &AppConfig,
-        streamer: Option<crate::stream::Streamer>,
+        streamer: Option<crate::plugins::stream::Streamer>,
         alarm_sound: Option<crate::alarm::AlarmSound>,
         files: Files,
     ) -> anyhow::Result<Self> {
@@ -455,6 +455,26 @@ impl<'ttf> Plotter<'ttf> {
         // Input converts clicks with the geometry the renderer holds;
         // make sure it reflects the current state, not the last frame.
         self.session.sync_view();
+        let remote_actions = self
+            .streamer
+            .as_mut()
+            .map(|streamer| {
+                streamer
+                    .drain_commands()
+                    .into_iter()
+                    .map(|command| match command {
+                        crate::plugins::stream::RemoteCommand::Pan(dx, dy) => {
+                            AppAction::Pan(dx, dy)
+                        }
+                        crate::plugins::stream::RemoteCommand::ZoomIn => AppAction::ZoomIn,
+                        crate::plugins::stream::RemoteCommand::ZoomOut => AppAction::ZoomOut,
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        for action in remote_actions {
+            self.execute_action(action);
+        }
         for event in event_pump.poll_iter() {
             stats.event_count += 1;
             if matches!(

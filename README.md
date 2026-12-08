@@ -134,6 +134,7 @@ ais = true
 collision = true
 track = true
 magnetic = true
+streaming = true
 ```
 
 Each plugin can be enabled or disabled separately. The magnetic plugin controls
@@ -370,7 +371,6 @@ The MJPEG stream can be viewed in a browser on a local computer or tablet:
 
 ```toml
 [streaming]
-enabled = true
 bind_address = "0.0.0.0"
 port = 8080
 fps = 5
@@ -383,6 +383,16 @@ With `bind_address = "0.0.0.0"`, the server listens on every network interface. 
 http://RPI_ADDRESS:8080/
 ```
 
+The page supports touch control:
+
+- drag with one finger to move the shared chart view;
+- pinch with two fingers to zoom in or out.
+
+The page and its JavaScript are stored in `web/plotter.html` and embedded in
+the Rust binary at build time. Touch commands use a WebSocket on `/control`;
+they are bounded and applied by the SDL loop through the existing pan and zoom
+actions. The tablet controls the same view as the Raspberry Pi display.
+
 The direct MJPEG stream is available at:
 
 ```text
@@ -391,7 +401,10 @@ http://RPI_ADDRESS:8080/stream
 
 `bind_address` must be the real IP address of the machine running the application, or `0.0.0.0` to listen on all interfaces. A network address such as `192.168.3.0` does not identify a host. Use the machine firewall to restrict access.
 
-If the address cannot be bound (for example the boat's address on a development PC), the application logs an ERROR in `plotter.log` and runs without the stream; the chart is never held back by the tablet feed. On a development machine set `enabled = false` or `bind_address = "127.0.0.1"` to avoid the error.
+Set `plugins.streaming = false` to disable the plugin. If the address cannot
+be bound (for example the boat's address on a development PC), the application
+logs an ERROR in `plotter.log` and runs without the stream; the chart is never
+held back by the tablet feed.
 
 ## Runtime files
 
@@ -417,7 +430,7 @@ Only `default/plotter.toml` is part of the repository. Everything else below is 
 - `src/nmea0183.rs`, `src/nmea0183/transport.rs`: NMEA 0183 decoding, TCP and UDP input
 - `src/feed.rs`: the channels every input source publishes on
 - `src/screen.rs`: SDL2 rendering
-- `src/stream.rs`: network MJPEG server
+- `src/plugins/stream.rs`: optional network MJPEG server
 - `src/config.rs`: `plotter.toml` loading and validation
 
 ## Tests

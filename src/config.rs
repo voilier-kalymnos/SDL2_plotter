@@ -221,6 +221,7 @@ pub struct PluginsConfig {
     pub collision: bool,
     pub track: bool,
     pub magnetic: bool,
+    pub streaming: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -234,7 +235,6 @@ pub struct CollisionConfig {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct StreamingConfig {
-    pub enabled: bool,
     pub bind_address: String,
     pub port: u16,
     pub fps: u32,
@@ -394,7 +394,7 @@ impl AppConfig {
                 "collision.cpa_nm, collision.tcpa_minutes et collision.proximity_nm doivent être positifs"
             );
         }
-        if self.streaming.enabled
+        if self.plugins.streaming
             && (self.streaming.port == 0
                 || self.streaming.bind_address.trim().is_empty()
                 || !(1..=30).contains(&self.streaming.fps)
@@ -572,6 +572,7 @@ impl Default for PluginsConfig {
             collision: true,
             track: true,
             magnetic: true,
+            streaming: true,
         }
     }
 }
@@ -579,7 +580,6 @@ impl Default for PluginsConfig {
 impl Default for StreamingConfig {
     fn default() -> Self {
         Self {
-            enabled: true,
             bind_address: "0.0.0.0".into(),
             port: 8080,
             fps: 5,

@@ -2,11 +2,51 @@ use crate::config::StreamingConfig;
 use image::codecs::jpeg::JpegEncoder;
 use sdl2::pixels::PixelFormatEnum;
 use sdl2::render::WindowCanvas;
+use serde::Deserialize;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::mpsc::{sync_channel, SyncSender, TrySendError};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
+use tokio_tungstenite::tungstenite::{accept, Message};
+
+const MAX_REMOTE_PAN: i32 = 1_000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RemoteCommand {
+    Pan(i32, i32),
+    ZoomIn,
+    ZoomOut,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireCommand {
+    action: String,
+    dx: Option<i32>,
+    dy: Option<i32>,
+    delta: Option<i32>,
+}
+
+fn parse_command(text: &str) -> Result<RemoteCommand, String> {
+    let command: WireCommand =
+        serde_json::from_str(text).map_err(|error| format!("JSON invalide: {error}"))?;
+    match command.action.as_str() {
+        "pan" => {
+            let dx = command.dx.ok_or("dx manquant")?;
+            let dy = command.dy.ok_or("dy manquant")?;
+            if dx.abs() > MAX_REMOTE_PAN || dy.abs() > MAX_REMOTE_PAN {
+                return Err("déplacement trop grand".to_string());
+            }
+            Ok(RemoteCommand::Pan(dx, dy))
+        }
+        "zoom" => match command.delta {
+            Some(1) => Ok(RemoteCommand::ZoomIn),
+            Some(-1) => Ok(RemoteCommand::ZoomOut),
+            _ => Err("delta de zoom invalide".to_string()),
+        },
+        _ => Err("action inconnue".to_string()),
+    }
+}
 
 /// One captured frame, as read back from the canvas, waiting to be encoded.
 struct RawFrame {
@@ -15,7 +55,6 @@ struct RawFrame {
     height: u32,
 }
 
-#[derive(Clone)]
 pub struct Streamer {
     /// Latest encoded frame, written by the encoder thread and read by the
     /// client threads. Only tests read it through the struct.
@@ -27,6 +66,7 @@ pub struct Streamer {
     /// is still busy with the previous frame, the new one is dropped rather
     /// than queued, so the stream lags by at most one frame.
     encoder: SyncSender<RawFrame>,
+    control: Receiver<RemoteCommand>,
 }
 
 impl Streamer {
@@ -34,8 +74,8 @@ impl Streamer {
     /// off or the address cannot be bound. A bind failure is logged as an
     /// ERROR and the chart plotter carries on without the stream: a wrong
     /// address in plotter.toml must never keep the chart off the screen.
-    pub fn start_or_disable(config: &StreamingConfig) -> Option<Self> {
-        if !config.enabled {
+    pub fn start_or_disable(enabled: bool, config: &StreamingConfig) -> Option<Self> {
+        if !enabled {
             return None;
         }
         match Self::start(config) {
@@ -64,8 +104,9 @@ impl Streamer {
         );
 
         let server_frame = Arc::clone(&frame);
+        let (control_sender, control) = sync_channel(64);
         std::thread::spawn(move || {
-            serve(listener, server_frame);
+            serve(listener, server_frame, control_sender);
         });
 
         let (encoder, raw_frames) = sync_channel::<RawFrame>(1);
@@ -99,6 +140,7 @@ impl Streamer {
                 Instant::now().checked_sub(Duration::from_secs(1)).unwrap(),
             )),
             encoder,
+            control,
         })
     }
 
@@ -133,6 +175,10 @@ impl Streamer {
             Err(TrySendError::Full(_)) | Err(TrySendError::Disconnected(_)) => false,
         }
     }
+
+    pub(crate) fn drain_commands(&mut self) -> Vec<RemoteCommand> {
+        self.control.try_iter().collect()
+    }
 }
 
 fn listen(address: &str) -> std::io::Result<TcpListener> {
@@ -141,10 +187,14 @@ fn listen(address: &str) -> std::io::Result<TcpListener> {
     Ok(listener)
 }
 
-fn serve(listener: TcpListener, frame: Arc<RwLock<Option<Vec<u8>>>>) {
+fn serve(
+    listener: TcpListener,
+    frame: Arc<RwLock<Option<Vec<u8>>>>,
+    control: SyncSender<RemoteCommand>,
+) {
     loop {
         match listener.accept() {
-            Ok((mut stream, _)) => {
+            Ok((stream, _)) => {
                 // The listener is non-blocking so this loop can poll it. On
                 // Windows an accepted socket inherits that flag (Linux does
                 // not), and the handler's first read would then fail with
@@ -158,8 +208,9 @@ fn serve(listener: TcpListener, frame: Arc<RwLock<Option<Vec<u8>>>>) {
                     continue;
                 }
                 let frame = Arc::clone(&frame);
+                let control = control.clone();
                 std::thread::spawn(move || {
-                    let _ = handle_client(&mut stream, frame);
+                    let _ = handle_client(stream, frame, control);
                 });
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
@@ -174,12 +225,18 @@ fn serve(listener: TcpListener, frame: Arc<RwLock<Option<Vec<u8>>>>) {
 }
 
 fn handle_client(
-    stream: &mut TcpStream,
+    mut stream: TcpStream,
     frame: Arc<RwLock<Option<Vec<u8>>>>,
+    control: SyncSender<RemoteCommand>,
 ) -> anyhow::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     // A viewer that stops reading must not keep this thread blocked forever.
     stream.set_write_timeout(Some(Duration::from_secs(10)))?;
+    let mut prefix = [0u8; 64];
+    let peeked = stream.peek(&mut prefix)?;
+    if String::from_utf8_lossy(&prefix[..peeked]).starts_with("GET /control") {
+        return handle_control(stream, control);
+    }
     let mut request = [0u8; 4096];
     let size = stream.read(&mut request)?;
     let request_text = String::from_utf8_lossy(&request[..size]);
@@ -214,7 +271,7 @@ fn handle_client(
             std::thread::sleep(Duration::from_millis(200));
         }
     } else {
-        let html = r#"<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plotter</title></head><body style="margin:0;background:#111"><img src="/stream" style="width:100vw;height:100vh;object-fit:contain"></body></html>"#;
+        let html = include_str!("../../web/plotter.html");
         stream.write_all(
             format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -227,11 +284,54 @@ fn handle_client(
     Ok(())
 }
 
+fn handle_control(stream: TcpStream, control: SyncSender<RemoteCommand>) -> anyhow::Result<()> {
+    let mut socket = accept(stream)?;
+    socket.get_mut().set_read_timeout(None)?;
+    loop {
+        match socket.read() {
+            Ok(Message::Text(text)) => match parse_command(text.as_ref()) {
+                Ok(command) => {
+                    if let Err(TrySendError::Full(_)) = control.try_send(command) {
+                        crate::diagnostics::record(
+                            "WARN",
+                            "Commande tablette ignorée: file pleine",
+                        );
+                    }
+                }
+                Err(error) => {
+                    crate::diagnostics::record(
+                        "WARN",
+                        format!("Commande tablette refusée: {error}"),
+                    );
+                }
+            },
+            Ok(Message::Close(_)) | Err(_) => break,
+            Ok(_) => {}
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const FAKE_JPEG: &[u8] = &[0xff, 0xd8, 0x01, 0x02, 0x03, 0xff, 0xd9];
+
+    #[test]
+    fn remote_commands_are_parsed_and_bounded() {
+        assert_eq!(
+            parse_command(r#"{"action":"pan","dx":120,"dy":-40}"#),
+            Ok(RemoteCommand::Pan(120, -40))
+        );
+        assert_eq!(
+            parse_command(r#"{"action":"zoom","delta":1}"#),
+            Ok(RemoteCommand::ZoomIn)
+        );
+        assert!(parse_command(r#"{"action":"pan","dx":1001,"dy":0}"#).is_err());
+        assert!(parse_command(r#"{"action":"zoom","delta":2}"#).is_err());
+        assert!(parse_command(r#"{"action":"unknown"}"#).is_err());
+    }
 
     /// Starts the real server loop on a free loopback port with a frame
     /// already available, exactly as `Streamer::start` would.
@@ -239,7 +339,8 @@ mod tests {
         let listener = listen("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let frame = Arc::new(RwLock::new(Some(FAKE_JPEG.to_vec())));
-        std::thread::spawn(move || serve(listener, frame));
+        let (control, _receiver) = sync_channel(64);
+        std::thread::spawn(move || serve(listener, frame, control));
         address
     }
 
@@ -306,7 +407,6 @@ mod tests {
 
     fn config_on(port: u16) -> StreamingConfig {
         StreamingConfig {
-            enabled: true,
             bind_address: "127.0.0.1".into(),
             port,
             fps: 5,
@@ -319,25 +419,22 @@ mod tests {
         // Occupy a port, then ask for a streamer on the same port.
         let taken = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = taken.local_addr().unwrap().port();
-        assert!(Streamer::start_or_disable(&config_on(port)).is_none());
+        assert!(Streamer::start_or_disable(true, &config_on(port)).is_none());
         drop(taken);
     }
 
     #[test]
     fn a_free_address_starts_the_stream() {
-        assert!(Streamer::start_or_disable(&config_on(0)).is_some());
+        assert!(Streamer::start_or_disable(true, &config_on(0)).is_some());
     }
 
     #[test]
     fn streaming_disabled_in_config_starts_nothing() {
-        let mut config = config_on(0);
-        config.enabled = false;
-        assert!(Streamer::start_or_disable(&config).is_none());
+        assert!(Streamer::start_or_disable(false, &config_on(0)).is_none());
     }
 
     fn test_streamer() -> Streamer {
         Streamer::start(&StreamingConfig {
-            enabled: true,
             bind_address: "127.0.0.1".into(),
             port: 0,
             fps: 5,

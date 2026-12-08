@@ -24,7 +24,6 @@ mod plugins;
 mod route;
 mod screen;
 mod state;
-mod stream;
 mod topbar;
 mod track;
 mod waypoints;
@@ -87,7 +86,8 @@ async fn run() -> anyhow::Result<()> {
     let mut texture =
         app::chart_texture(&texture_creator, screen.screen_width, screen.screen_height)
             .map_err(anyhow::Error::msg)?;
-    let streamer = stream::Streamer::start_or_disable(&config.streaming);
+    let streamer =
+        plugins::stream::Streamer::start_or_disable(config.plugins.streaming, &config.streaming);
     let alarm_sound = match sdl.context.audio() {
         Ok(audio) => match alarm::AlarmSound::new(&audio) {
             Ok(sound) => Some(sound),
