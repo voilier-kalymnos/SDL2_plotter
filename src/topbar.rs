@@ -63,7 +63,7 @@ impl MenuBar {
             entry("Lock chart", AppAction::ToggleLock),
         ];
         let mut app_entries = vec![
-            entry("Hide : Ctrl+H", AppAction::MinimizeWindow),
+            entry("Hide : Ctrl+W", AppAction::MinimizeWindow),
             entry("Exit", AppAction::Quit),
         ];
         if navigation_panel_enabled {

@@ -127,7 +127,7 @@ impl Plotter<'_> {
         {
             let fast = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
             let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
-            if ctrl && *keycode == sdl2::keyboard::Keycode::H {
+            if ctrl && *keycode == sdl2::keyboard::Keycode::W {
                 crate::diagnostics::record("INFO", "Fenêtre minimisée par raccourci clavier");
                 screen.canvas.window_mut().minimize();
                 return;
@@ -157,6 +157,7 @@ impl Plotter<'_> {
                 sdl2::keyboard::Keycode::F => Some(AppAction::ToggleFollow),
                 sdl2::keyboard::Keycode::L => Some(AppAction::ToggleLock),
                 sdl2::keyboard::Keycode::I => Some(AppAction::NextPhoto),
+                sdl2::keyboard::Keycode::H if ctrl => Some(AppAction::SetHeadingUp),
                 sdl2::keyboard::Keycode::C if ctrl => Some(AppAction::SetCourseUp(true)),
                 sdl2::keyboard::Keycode::C => Some(AppAction::OpenChartManager),
                 sdl2::keyboard::Keycode::Tab => Some(AppAction::CycleMode),

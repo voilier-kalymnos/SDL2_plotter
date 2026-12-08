@@ -387,7 +387,8 @@ These shortcuts apply when no text field or dialog has keyboard focus.
 | `W` | Add a waypoint at the boat position |
 | `B` | Toggle the active route destination |
 | `D` | Show or hide the navigation panel |
-| `Ctrl` + `H` | Minimize the application window |
+| `Ctrl` + `H` | Use heading-up orientation |
+| `Ctrl` + `W` | Minimize the application window |
 | `Escape` | Close the selected AIS target or clear the measurement |
 
 `D` is available only when the navigation panel plugin is enabled. Arrow
