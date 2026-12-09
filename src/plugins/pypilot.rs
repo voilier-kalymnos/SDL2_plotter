@@ -296,9 +296,11 @@ impl<'ttf> Panel<'ttf> {
         ttf_context: &'ttf Sdl2TtfContext,
         fonts: &FontConfig,
     ) -> Result<Self, String> {
+        let panel_size = fonts.ui_size.saturating_add(2);
+        let value_size = fonts.ui_size.saturating_mul(5) / 2;
         Ok(Self {
-            font: ttf_context.load_font(&fonts.file, fonts.ui_size)?,
-            value_font: ttf_context.load_font(&fonts.file, fonts.ui_size.saturating_mul(2))?,
+            font: ttf_context.load_font(&fonts.file, panel_size)?,
+            value_font: ttf_context.load_font(&fonts.file, value_size)?,
         })
     }
 
@@ -422,28 +424,26 @@ fn panel_width(screen_width: u32) -> u32 {
 
 fn heading_buttons(width: u32, top: u32) -> Vec<(Rect, &'static str, Option<i32>)> {
     let y = top + TITLE_HEIGHT + 78;
-    let half = (width.saturating_sub(3 * GAP as u32)) / 4;
-    [-10, -1, 1, 10]
+    let half = (width.saturating_sub(3 * GAP as u32)) / 2;
+    [-10, 10, -1, 1]
         .into_iter()
         .enumerate()
         .map(|(index, delta)| {
+            let row = index / 2;
+            let column = index % 2;
             (
                 Rect::new(
-                    GAP + index as i32 * (half as i32 + GAP),
-                    y as i32,
+                    GAP + column as i32 * (half as i32 + GAP),
+                    (y + row as u32 * (BUTTON_HEIGHT + GAP as u32)) as i32,
                     half,
                     BUTTON_HEIGHT,
                 ),
-                if delta < 0 {
-                    if delta == -10 {
-                        "-10"
-                    } else {
-                        "-1"
-                    }
-                } else if delta == 10 {
-                    "+10"
-                } else {
-                    "+1"
+                match delta {
+                    -10 => "-10",
+                    10 => "+10",
+                    -1 => "-1",
+                    1 => "+1",
+                    _ => unreachable!(),
                 },
                 Some(delta),
             )
@@ -452,7 +452,7 @@ fn heading_buttons(width: u32, top: u32) -> Vec<(Rect, &'static str, Option<i32>
 }
 
 fn mode_buttons(width: u32, top: u32) -> Vec<(Rect, &'static str, &'static str)> {
-    let y = top + TITLE_HEIGHT + 126;
+    let y = top + TITLE_HEIGHT + 78 + 2 * (BUTTON_HEIGHT + GAP as u32) + GAP as u32;
     let half = (width.saturating_sub(3 * GAP as u32)) / 2;
     [
         ("Compass", MODE_COMPASS),
@@ -481,7 +481,12 @@ fn mode_buttons(width: u32, top: u32) -> Vec<(Rect, &'static str, &'static str)>
 }
 
 fn standby_button(width: u32, top: u32) -> Rect {
-    let y = top + TITLE_HEIGHT + 126 + 3 * (BUTTON_HEIGHT + GAP as u32);
+    let y = top
+        + TITLE_HEIGHT
+        + 78
+        + 2 * (BUTTON_HEIGHT + GAP as u32)
+        + GAP as u32
+        + 3 * (BUTTON_HEIGHT + GAP as u32);
     Rect::new(
         GAP,
         y as i32,

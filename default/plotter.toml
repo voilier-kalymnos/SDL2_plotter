@@ -6,7 +6,7 @@ collision = true
 track = true
 magnetic = true
 streaming = true
-pypilot = false
+pypilot = true
 
 [pypilot]
 address = "auto"
