@@ -17,6 +17,7 @@ pub struct AppConfig {
     pub plugins: PluginsConfig,
     pub diagnostics: DiagnosticsConfig,
     pub paths: PathsConfig,
+    pub pypilot: PypilotConfig,
     pub streaming: StreamingConfig,
     pub track: TrackConfig,
     pub collision: CollisionConfig,
@@ -216,12 +217,20 @@ pub struct TrackConfig {
 #[serde(default)]
 pub struct PluginsConfig {
     pub navigation_panel: bool,
+    pub pypilot: bool,
     pub gps_speed: bool,
     pub ais: bool,
     pub collision: bool,
     pub track: bool,
     pub magnetic: bool,
     pub streaming: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
+pub struct PypilotConfig {
+    /// TCP address of the pypilot server.
+    pub address: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -567,12 +576,21 @@ impl Default for PluginsConfig {
     fn default() -> Self {
         Self {
             navigation_panel: true,
+            pypilot: false,
             gps_speed: true,
             ais: true,
             collision: true,
             track: true,
             magnetic: true,
             streaming: true,
+        }
+    }
+}
+
+impl Default for PypilotConfig {
+    fn default() -> Self {
+        Self {
+            address: "auto".into(),
         }
     }
 }

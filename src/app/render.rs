@@ -149,7 +149,18 @@ impl Plotter<'_> {
                     .map_err(anyhow::Error::msg)?;
             }
         }
-        if self.session.state.navigation_panel {
+        if self.session.state.pypilot_panel {
+            if let (Some(panel), Some(client)) = (&self.pypilot_panel, &self.pypilot_client) {
+                panel
+                    .show(
+                        &mut screen.canvas,
+                        screen.screen_width,
+                        screen.screen_height,
+                        &client.snapshot(),
+                    )
+                    .map_err(anyhow::Error::msg)?;
+            }
+        } else if self.session.state.navigation_panel {
             if let Some(navigation_panel) = &mut self.navigation_panel {
                 navigation_panel
                     .show(

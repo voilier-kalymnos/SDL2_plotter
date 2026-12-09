@@ -6,6 +6,10 @@ collision = true
 track = true
 magnetic = true
 streaming = true
+pypilot = false
+
+[pypilot]
+address = "auto"
 
 [diagnostics]
 level = "info"

@@ -10,6 +10,7 @@ use sdl2::rect::Point;
 use std::time::{Duration, Instant};
 
 use super::chart_manager::{kind_tap, Cell, ChartEdit, Hit, KindTap};
+use super::confirm_dialog::ConfirmAction;
 use super::export_dialog::ExportDialogResult;
 use super::gesture::Gesture;
 use super::import_dialog::ImportDialogResult;
@@ -302,6 +303,33 @@ impl Plotter<'_> {
             }
             self.dirty = true;
             return Ok(());
+        }
+        if self.session.state.pypilot_panel {
+            if let Event::MouseButtonUp {
+                mouse_btn: sdl2::mouse::MouseButton::Left,
+                x,
+                y,
+                ..
+            } = event
+            {
+                if let (Some(panel), Some(client)) = (&self.pypilot_panel, &self.pypilot_client) {
+                    if let Some(command) = panel.command_at(screen.screen_width, x, y) {
+                        match command {
+                            crate::plugins::pypilot::Command::Engage(mode) => self
+                                .session
+                                .confirmation
+                                .request(ConfirmAction::EngagePypilot(mode)),
+                            crate::plugins::pypilot::Command::Disengage => self
+                                .session
+                                .confirmation
+                                .request(ConfirmAction::DisengagePypilot),
+                            command => client.send(command),
+                        }
+                        self.dirty = true;
+                        return Ok(());
+                    }
+                }
+            }
         }
 
         match &event {

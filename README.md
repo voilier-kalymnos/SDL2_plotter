@@ -135,11 +135,24 @@ collision = true
 track = true
 magnetic = true
 streaming = true
+pypilot = false
 ```
 
 Each plugin can be enabled or disabled separately. The magnetic plugin controls
 magnetic bearings and its menu entry. The magnetic model remains available to
 convert a magnetic heading received from an input source into a true heading.
+
+The pypilot panel is disabled by default. When enabled, it connects to the
+configured pypilot TCP server and provides heading adjustments, mode selection
+and standby control:
+
+```toml
+[pypilot]
+address = "auto"        # mDNS, or "HOST:23322" for a fixed address
+```
+
+The pypilot client runs in a worker thread. A connection failure does not block
+the chart or stop the application.
 
 ### Diagnostics
 
@@ -221,6 +234,7 @@ from the boat positions. It keeps 30 positions sampled every two seconds.
 [plugins]
 gps_speed = true
 navigation_panel = true
+pypilot = false
 ais = true
 collision = true
 track = true
@@ -282,6 +296,9 @@ track = true
 
 Set `navigation_panel = false` to disable the panel and its display. The
 `[input]` section still selects the one active network input source.
+
+Set `pypilot = true` to enable the pypilot panel. The panel and the navigation
+panel use the same screen area and are mutually exclusive.
 
 Set `track = false` to disable track recording and the Track menu.
 

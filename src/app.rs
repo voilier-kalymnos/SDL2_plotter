@@ -30,6 +30,7 @@ mod tools;
 pub(crate) use crate::action::AppAction;
 
 use crate::plugins::navigation_panel::NavigationPanel;
+use crate::plugins::pypilot::{Client as PypilotClient, Panel as PypilotPanel};
 use confirm_dialog::ConfirmAction;
 use export_dialog::{ExportDialog, ExportKind};
 use gesture::GestureRecognizer;
@@ -87,6 +88,8 @@ pub(crate) struct Plotter<'ttf> {
     export_dialog: ExportDialog<'ttf>,
     import_dialog: ImportDialog<'ttf>,
     navigation_panel: Option<NavigationPanel<'ttf>>,
+    pypilot_panel: Option<PypilotPanel<'ttf>>,
+    pypilot_client: Option<PypilotClient>,
     chart_manager: chart_manager::ChartManager<'ttf>,
     /// The photo button and the thumbnails it shows.
     photo_button: photo_button::PhotoButtonView<'ttf>,
@@ -259,6 +262,7 @@ impl<'ttf> Plotter<'ttf> {
             width,
             &config.fonts,
             config.plugins.navigation_panel,
+            config.plugins.pypilot,
             config.plugins.ais,
             config.plugins.track,
             config.plugins.magnetic,
@@ -281,6 +285,15 @@ impl<'ttf> Plotter<'ttf> {
         } else {
             None
         };
+        let pypilot_panel = if config.plugins.pypilot {
+            Some(PypilotPanel::new(ttf_context, &config.fonts).map_err(anyhow::Error::msg)?)
+        } else {
+            None
+        };
+        let pypilot_client = config
+            .plugins
+            .pypilot
+            .then(|| PypilotClient::start(&config.pypilot));
         let chart_manager =
             chart_manager::ChartManager::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
@@ -340,6 +353,8 @@ impl<'ttf> Plotter<'ttf> {
             export_dialog,
             import_dialog,
             navigation_panel,
+            pypilot_panel,
+            pypilot_client,
             chart_manager,
             photo_button,
             centre_button: centre_button::CentreButtonView::new(width, height),
@@ -716,7 +731,19 @@ impl<'ttf> Plotter<'ttf> {
 
     /// Applies a confirmed destructive action and schedules a redraw.
     fn apply_confirmation(&mut self, action: ConfirmAction) {
-        self.session.apply_confirmation(action);
+        match action {
+            ConfirmAction::EngagePypilot(mode) => {
+                if let Some(client) = &self.pypilot_client {
+                    client.send(crate::plugins::pypilot::Command::Engage(mode));
+                }
+            }
+            ConfirmAction::DisengagePypilot => {
+                if let Some(client) = &self.pypilot_client {
+                    client.send(crate::plugins::pypilot::Command::Disengage);
+                }
+            }
+            action => self.session.apply_confirmation(action),
+        }
         self.dirty = true;
     }
 
