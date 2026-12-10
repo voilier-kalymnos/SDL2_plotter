@@ -13,6 +13,7 @@ use sdl2::video::WindowContext;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+mod about_dialog;
 mod actions;
 mod ais_info;
 mod centre_button;
@@ -30,6 +31,7 @@ mod tools;
 pub(crate) use crate::action::AppAction;
 
 use crate::plugins::navigation_panel::NavigationPanel;
+use crate::plugins::pypilot::{Client as PypilotClient, Panel as PypilotPanel};
 use confirm_dialog::ConfirmAction;
 use export_dialog::{ExportDialog, ExportKind};
 use gesture::GestureRecognizer;
@@ -84,9 +86,12 @@ pub(crate) struct Plotter<'ttf> {
     topbar: topbar::Topbar<'ttf>,
     buttombar: buttombar::Buttombar<'ttf>,
     confirm_dialog: confirm_dialog::ConfirmDialog<'ttf>,
+    about_dialog: about_dialog::AboutDialog<'ttf>,
     export_dialog: ExportDialog<'ttf>,
     import_dialog: ImportDialog<'ttf>,
     navigation_panel: Option<NavigationPanel<'ttf>>,
+    pypilot_panel: Option<PypilotPanel<'ttf>>,
+    pypilot_client: Option<PypilotClient>,
     chart_manager: chart_manager::ChartManager<'ttf>,
     /// The photo button and the thumbnails it shows.
     photo_button: photo_button::PhotoButtonView<'ttf>,
@@ -259,6 +264,7 @@ impl<'ttf> Plotter<'ttf> {
             width,
             &config.fonts,
             config.plugins.navigation_panel,
+            config.plugins.pypilot,
             config.plugins.ais,
             config.plugins.track,
             config.plugins.magnetic,
@@ -268,6 +274,9 @@ impl<'ttf> Plotter<'ttf> {
             .expect("failed to build buttombar bar");
         let confirm_dialog =
             confirm_dialog::ConfirmDialog::new(ttf_context, width, height, &config.fonts)
+                .map_err(anyhow::Error::msg)?;
+        let about_dialog =
+            about_dialog::AboutDialog::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
         let export_dialog = ExportDialog::new(ttf_context, width, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
@@ -281,6 +290,15 @@ impl<'ttf> Plotter<'ttf> {
         } else {
             None
         };
+        let pypilot_panel = if config.plugins.pypilot {
+            Some(PypilotPanel::new(ttf_context, &config.fonts).map_err(anyhow::Error::msg)?)
+        } else {
+            None
+        };
+        let pypilot_client = config
+            .plugins
+            .pypilot
+            .then(|| PypilotClient::start(&config.pypilot));
         let chart_manager =
             chart_manager::ChartManager::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
@@ -337,9 +355,12 @@ impl<'ttf> Plotter<'ttf> {
             topbar,
             buttombar,
             confirm_dialog,
+            about_dialog,
             export_dialog,
             import_dialog,
             navigation_panel,
+            pypilot_panel,
+            pypilot_client,
             chart_manager,
             photo_button,
             centre_button: centre_button::CentreButtonView::new(width, height),
@@ -412,6 +433,7 @@ impl<'ttf> Plotter<'ttf> {
         self.topbar.resize(width);
         self.buttombar.resize(width, height);
         self.confirm_dialog.resize(width, height);
+        self.about_dialog.resize(width, height);
         self.export_dialog.resize(width, height);
         self.import_dialog.resize(width, height);
         self.chart_manager.resize(width, height);
@@ -621,7 +643,10 @@ impl<'ttf> Plotter<'ttf> {
     /// Runs an action on the session and schedules a redraw. Opening the
     /// chart manager is the shell's: the window holds SDL state.
     fn execute_action(&mut self, action: AppAction) {
-        if action == AppAction::OpenChartManager {
+        if action == AppAction::About {
+            self.about_dialog.open();
+            self.topbar.close();
+        } else if action == AppAction::OpenChartManager {
             self.chart_manager.open();
             self.session.highlight = None;
             self.topbar.close();
@@ -716,7 +741,19 @@ impl<'ttf> Plotter<'ttf> {
 
     /// Applies a confirmed destructive action and schedules a redraw.
     fn apply_confirmation(&mut self, action: ConfirmAction) {
-        self.session.apply_confirmation(action);
+        match action {
+            ConfirmAction::EngagePypilot(mode) => {
+                if let Some(client) = &self.pypilot_client {
+                    client.send(crate::plugins::pypilot::Command::Engage(mode));
+                }
+            }
+            ConfirmAction::DisengagePypilot => {
+                if let Some(client) = &self.pypilot_client {
+                    client.send(crate::plugins::pypilot::Command::Disengage);
+                }
+            }
+            action => self.session.apply_confirmation(action),
+        }
         self.dirty = true;
     }
 

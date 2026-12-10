@@ -54,6 +54,7 @@ impl MenuBar {
     /// lock only.
     pub fn new(
         navigation_panel_enabled: bool,
+        pypilot_enabled: bool,
         ais_enabled: bool,
         track_enabled: bool,
         magnetic_enabled: bool,
@@ -63,6 +64,7 @@ impl MenuBar {
             entry("Lock chart", AppAction::ToggleLock),
         ];
         let mut app_entries = vec![
+            entry("About", AppAction::About),
             entry("Hide : Ctrl+W", AppAction::MinimizeWindow),
             entry("Exit", AppAction::Quit),
         ];
@@ -71,6 +73,9 @@ impl MenuBar {
                 0,
                 entry("Navigation panel : D", AppAction::ToggleNavigationPanel),
             );
+        }
+        if pypilot_enabled {
+            app_entries.insert(0, entry("Pypilot panel", AppAction::TogglePypilotPanel));
         }
         let mut menus = vec![
             Menu {
@@ -253,11 +258,15 @@ impl MenuBar {
 }
 
 impl<'ttf> Topbar<'ttf> {
+    // Each optional plugin is passed explicitly so disabled features do not
+    // create menu entries or SDL resources.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         ttf_context: &'ttf Sdl2TtfContext,
         width: u32,
         font_config: &FontConfig,
         navigation_panel_enabled: bool,
+        pypilot_enabled: bool,
         ais_enabled: bool,
         track_enabled: bool,
         magnetic_enabled: bool,
@@ -268,6 +277,7 @@ impl<'ttf> Topbar<'ttf> {
             width,
             bar: MenuBar::new(
                 navigation_panel_enabled,
+                pypilot_enabled,
                 ais_enabled,
                 track_enabled,
                 magnetic_enabled,
@@ -361,12 +371,12 @@ mod tests {
     use super::*;
 
     fn bar() -> MenuBar {
-        MenuBar::new(true, true, true, true)
+        MenuBar::new(true, false, true, true, true)
     }
 
     #[test]
     fn disabled_navigation_panel_is_not_in_the_app_menu() {
-        let bar = MenuBar::new(false, true, true, true);
+        let bar = MenuBar::new(false, false, true, true, true);
         assert!(bar.menus[0]
             .entries
             .iter()
@@ -374,14 +384,32 @@ mod tests {
     }
 
     #[test]
+    fn app_menu_opens_the_about_dialog() {
+        let mut bar = bar();
+        bar.event(10, 10);
+        let about_index = bar.menus[0]
+            .entries
+            .iter()
+            .position(|entry| entry.action == AppAction::About)
+            .unwrap();
+        assert_eq!(
+            bar.event(
+                10,
+                HEIGHT + about_index as u32 * ENTRY_HEIGHT + ENTRY_HEIGHT / 2
+            ),
+            Some(AppAction::About)
+        );
+    }
+
+    #[test]
     fn disabled_ais_plugin_has_no_ais_menu() {
-        let bar = MenuBar::new(true, false, true, true);
+        let bar = MenuBar::new(true, false, false, true, true);
         assert!(bar.menus.iter().all(|menu| menu.title != "AIS"));
     }
 
     #[test]
     fn disabled_magnetic_plugin_has_no_magnetic_bearings_entry() {
-        let bar = MenuBar::new(true, true, true, false);
+        let bar = MenuBar::new(true, false, true, true, false);
         let orientation = bar
             .menus
             .iter()
@@ -395,7 +423,7 @@ mod tests {
 
     #[test]
     fn disabled_track_plugin_has_no_track_menu() {
-        let bar = MenuBar::new(true, true, false, true);
+        let bar = MenuBar::new(true, false, true, false, true);
         assert!(bar.menus.iter().all(|menu| menu.title != "Track"));
     }
 

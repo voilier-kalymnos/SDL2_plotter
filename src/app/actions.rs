@@ -81,6 +81,8 @@ impl Session {
             // The window belongs to the shell (`Plotter::execute_action`).
             AppAction::OpenChartManager => {}
             // The window belongs to the shell (`Plotter::execute_action`).
+            AppAction::About => {}
+            // The window belongs to the shell (`Plotter::execute_action`).
             AppAction::MinimizeWindow => {}
             AppAction::ToggleLock => {
                 self.state.lock = match self.state.lock.take() {
@@ -131,6 +133,15 @@ impl Session {
             AppAction::Quit => self.running = false,
             AppAction::ToggleNavigationPanel => {
                 self.state.navigation_panel = !self.state.navigation_panel;
+                if self.state.navigation_panel {
+                    self.state.pypilot_panel = false;
+                }
+            }
+            AppAction::TogglePypilotPanel => {
+                self.state.pypilot_panel = !self.state.pypilot_panel;
+                if self.state.pypilot_panel {
+                    self.state.navigation_panel = false;
+                }
             }
             AppAction::ClearTrack => {
                 self.confirmation.request(ConfirmAction::ClearTrack);
@@ -289,6 +300,7 @@ impl Session {
                     );
                 }
             }
+            ConfirmAction::EngagePypilot(_) | ConfirmAction::DisengagePypilot => {}
         }
         self.sync_view();
     }

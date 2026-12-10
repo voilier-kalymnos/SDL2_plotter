@@ -20,6 +20,8 @@ pub(super) enum ConfirmAction {
     ClearRoute,
     ClearTrack,
     ClearWaypoints,
+    EngagePypilot(&'static str),
+    DisengagePypilot,
 }
 
 impl ConfirmAction {
@@ -28,12 +30,23 @@ impl ConfirmAction {
             Self::ClearRoute => "Do you want to clear the current route?",
             Self::ClearTrack => "Do you want to clear the current track?",
             Self::ClearWaypoints => "Do you want to clear all waypoints?",
+            Self::EngagePypilot(mode) => match mode {
+                "compass" => "Engage pypilot in compass mode?",
+                "gps" => "Engage pypilot in GPS mode?",
+                "wind" => "Engage pypilot in wind mode?",
+                "true wind" => "Engage pypilot in true wind mode?",
+                "nav" => "Engage pypilot in navigation mode?",
+                _ => "Engage pypilot?",
+            },
+            Self::DisengagePypilot => "Put pypilot in standby?",
         }
     }
 
     fn confirm_label(self) -> &'static str {
         match self {
             Self::ClearRoute | Self::ClearTrack | Self::ClearWaypoints => "Clear",
+            Self::EngagePypilot(_) => "Engage",
+            Self::DisengagePypilot => "Standby",
         }
     }
 }
