@@ -13,6 +13,7 @@ use sdl2::video::WindowContext;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+mod about_dialog;
 mod actions;
 mod ais_info;
 mod centre_button;
@@ -85,6 +86,7 @@ pub(crate) struct Plotter<'ttf> {
     topbar: topbar::Topbar<'ttf>,
     buttombar: buttombar::Buttombar<'ttf>,
     confirm_dialog: confirm_dialog::ConfirmDialog<'ttf>,
+    about_dialog: about_dialog::AboutDialog<'ttf>,
     export_dialog: ExportDialog<'ttf>,
     import_dialog: ImportDialog<'ttf>,
     navigation_panel: Option<NavigationPanel<'ttf>>,
@@ -273,6 +275,9 @@ impl<'ttf> Plotter<'ttf> {
         let confirm_dialog =
             confirm_dialog::ConfirmDialog::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
+        let about_dialog =
+            about_dialog::AboutDialog::new(ttf_context, width, height, &config.fonts)
+                .map_err(anyhow::Error::msg)?;
         let export_dialog = ExportDialog::new(ttf_context, width, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
         let import_dialog = ImportDialog::new(ttf_context, width, height, &config.fonts)
@@ -350,6 +355,7 @@ impl<'ttf> Plotter<'ttf> {
             topbar,
             buttombar,
             confirm_dialog,
+            about_dialog,
             export_dialog,
             import_dialog,
             navigation_panel,
@@ -427,6 +433,7 @@ impl<'ttf> Plotter<'ttf> {
         self.topbar.resize(width);
         self.buttombar.resize(width, height);
         self.confirm_dialog.resize(width, height);
+        self.about_dialog.resize(width, height);
         self.export_dialog.resize(width, height);
         self.import_dialog.resize(width, height);
         self.chart_manager.resize(width, height);
@@ -636,7 +643,10 @@ impl<'ttf> Plotter<'ttf> {
     /// Runs an action on the session and schedules a redraw. Opening the
     /// chart manager is the shell's: the window holds SDL state.
     fn execute_action(&mut self, action: AppAction) {
-        if action == AppAction::OpenChartManager {
+        if action == AppAction::About {
+            self.about_dialog.open();
+            self.topbar.close();
+        } else if action == AppAction::OpenChartManager {
             self.chart_manager.open();
             self.session.highlight = None;
             self.topbar.close();

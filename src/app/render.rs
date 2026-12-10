@@ -249,6 +249,11 @@ impl Plotter<'_> {
             self.chart_manager
                 .show(&mut screen.canvas, &self.session.catalogue);
         }
+        if self.about_dialog.is_open() {
+            self.about_dialog
+                .show(&mut screen.canvas)
+                .map_err(anyhow::Error::msg)?;
+        }
         screen.canvas.present();
 
         Ok(())

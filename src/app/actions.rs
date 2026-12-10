@@ -81,6 +81,8 @@ impl Session {
             // The window belongs to the shell (`Plotter::execute_action`).
             AppAction::OpenChartManager => {}
             // The window belongs to the shell (`Plotter::execute_action`).
+            AppAction::About => {}
+            // The window belongs to the shell (`Plotter::execute_action`).
             AppAction::MinimizeWindow => {}
             AppAction::ToggleLock => {
                 self.state.lock = match self.state.lock.take() {

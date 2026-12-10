@@ -64,6 +64,7 @@ impl MenuBar {
             entry("Lock chart", AppAction::ToggleLock),
         ];
         let mut app_entries = vec![
+            entry("About", AppAction::About),
             entry("Hide : Ctrl+W", AppAction::MinimizeWindow),
             entry("Exit", AppAction::Quit),
         ];
@@ -380,6 +381,24 @@ mod tests {
             .entries
             .iter()
             .all(|entry| entry.action != AppAction::ToggleNavigationPanel));
+    }
+
+    #[test]
+    fn app_menu_opens_the_about_dialog() {
+        let mut bar = bar();
+        bar.event(10, 10);
+        let about_index = bar.menus[0]
+            .entries
+            .iter()
+            .position(|entry| entry.action == AppAction::About)
+            .unwrap();
+        assert_eq!(
+            bar.event(
+                10,
+                HEIGHT + about_index as u32 * ENTRY_HEIGHT + ENTRY_HEIGHT / 2
+            ),
+            Some(AppAction::About)
+        );
     }
 
     #[test]

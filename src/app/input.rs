@@ -238,6 +238,24 @@ impl Plotter<'_> {
             }
             return Ok(());
         }
+        if self.about_dialog.is_open() {
+            match event {
+                Event::KeyDown {
+                    keycode: Some(sdl2::keyboard::Keycode::Escape),
+                    repeat: false,
+                    ..
+                } => self.about_dialog.close(),
+                Event::MouseButtonUp {
+                    mouse_btn: sdl2::mouse::MouseButton::Left,
+                    x,
+                    y,
+                    ..
+                } => self.about_dialog.handle_click(x, y),
+                _ => {}
+            }
+            self.dirty = true;
+            return Ok(());
+        }
         if self.export_dialog.is_open() {
             match event {
                 Event::TextInput { text, .. } => self.export_dialog.input(&text),
