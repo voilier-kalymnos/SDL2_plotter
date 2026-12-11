@@ -20,6 +20,8 @@ gpx_directory = "~/gpx"
 [input]
 source = "signalk"
 
+# To use a USB GPS directly, set source = "usb".
+# Use "/dev/ttyUSB0" or "/dev/ttyACM0" on Linux, and "COM3" on Windows.
 [usb]
 port = "/dev/ttyUSB0"
 baud_rate = 4800
