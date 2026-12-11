@@ -22,7 +22,7 @@ pub(super) struct LineSplitter {
 }
 
 impl LineSplitter {
-    pub fn push(&mut self, bytes: &[u8]) -> Vec<String> {
+    pub(super) fn push(&mut self, bytes: &[u8]) -> Vec<String> {
         let mut lines = Vec::new();
         for &byte in bytes {
             if byte == b'\n' {

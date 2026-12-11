@@ -20,6 +20,11 @@ gpx_directory = "~/gpx"
 [input]
 source = "signalk"
 
+[usb]
+port = "/dev/ttyUSB0"
+baud_rate = 4800
+talker = ""
+
 [signalk]
 url = "192.168.3.2"
 

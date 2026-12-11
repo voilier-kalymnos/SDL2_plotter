@@ -119,10 +119,10 @@ At first launch, `default/plotter.toml` is created with default values. It can t
 
 ```toml
 [input]
-source = "signalk"   # "signalk", "nmea0183" or "nmea2k" (not supported yet)
+source = "signalk"   # "signalk", "nmea0183", "usb" or "nmea2k" (not supported yet)
 ```
 
-The app reads live boat data from one source, chosen at start. With no `[input]` table, it reads Signal K. With `nmea2k`, an unknown word, or a bad setting in the chosen source's table (URL, address, talker), it logs an ERROR and runs with no live data: an input setting never stops the start.
+The app reads live boat data from one source, chosen at start. With no `[input]` table, it reads Signal K. With `nmea2k`, an unknown word, or a bad setting in the chosen source's table (URL, address, port, baud rate or talker), it logs an ERROR and runs with no live data: an input setting never stops the start.
 
 ### Plugins
 
@@ -225,6 +225,22 @@ talker = ""                  # position sentences from this talker only, for exa
 
 Used when `source = "nmea0183"`. To test with `go-gps-simulator`: run `gps-simulator -tcp` with `transport = "tcp"`, `address = "127.0.0.1:10110"`, or `gps-simulator -udp -host 127.0.0.1` with `transport = "udp"`, `address = "0.0.0.0:10110"`. The app reads RMC (position, speed, course), HDT and HDG (heading). An HDG with no variation of its own is made true with the variation from RMC, else from the magnetic model. When no RMC comes for 5 s, it uses GGA or GLL for the position and VTG for speed and course. It also reads AIS targets from `!AIVDM` (message types 1, 2, 3, 5, 18, 19 and 24).
 
+### USB GPS
+
+```toml
+[input]
+source = "usb"
+
+[usb]
+port = "/dev/ttyUSB0"  # Windows example: "COM3"
+baud_rate = 4800
+talker = ""            # for example "GN"; empty: every talker
+```
+
+Used when `source = "usb"`. The application reads NMEA 0183 directly from
+the serial port. No GPSD server is required. The same source works on Linux
+and Windows when the GPS appears as a serial device.
+
 ### GPS-derived speed and course
 
 The plotter can calculate speed over ground (SOG) and course over ground (COG)
@@ -295,7 +311,7 @@ track = true
 ```
 
 Set `navigation_panel = false` to disable the panel and its display. The
-`[input]` section still selects the one active network input source.
+`[input]` section still selects the one active live input source.
 
 Set `pypilot = true` to enable the pypilot panel. The panel and the navigation
 panel use the same screen area and are mutually exclusive.
@@ -473,7 +489,7 @@ Only `default/plotter.toml` is part of the repository. Everything else below is 
 - `src/app/render.rs`: chart and overlay assembly
 - `src/mbtiles_renderer.rs`: projection, tiles, zoom and cache
 - `src/signalk.rs`: Signal K connection and decoding
-- `src/nmea0183.rs`, `src/nmea0183/transport.rs`: NMEA 0183 decoding, TCP and UDP input
+- `src/plugins/inputs/nmea0183.rs`, `src/plugins/inputs/nmea0183/transport.rs`: NMEA 0183 decoding, TCP, UDP and USB serial input
 - `src/feed.rs`: the channels every input source publishes on
 - `src/screen.rs`: SDL2 rendering
 - `src/plugins/stream.rs`: optional network MJPEG server
