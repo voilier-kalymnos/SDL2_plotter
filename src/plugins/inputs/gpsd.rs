@@ -14,6 +14,7 @@ use super::nmea0183::transport::LineSplitter;
 
 const WATCH: &[u8] = br#"?WATCH={"enable":true,"json":true,"scaled":true}
 "#;
+const MAX_JSON_LINE: usize = 8192;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -44,7 +45,7 @@ pub async fn run(config: GpsdConfig, feed: LiveFeed) {
                     format!("GPSD: connecté à {} (tentative {attempt})", config.address),
                 );
                 attempt = 0;
-                let mut splitter = LineSplitter::default();
+                let mut splitter = LineSplitter::with_max(MAX_JSON_LINE);
                 let mut buffer = [0u8; 2048];
                 loop {
                     match tokio::time::timeout(READ_TIMEOUT, stream.read(&mut buffer)).await {
@@ -192,7 +193,7 @@ impl Decoder {
             self.boat.heading_at = Some(now);
             changed = true;
         }
-        if let Some(variation) = number(value, "mag_var") {
+        if let Some(variation) = number(value, "magvar").or_else(|| number(value, "mag_var")) {
             self.boat.variation = Some(variation);
             self.boat.variation_at = Some(now);
             changed = true;
