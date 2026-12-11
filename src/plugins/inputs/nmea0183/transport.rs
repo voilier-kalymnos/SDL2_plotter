@@ -16,13 +16,13 @@ pub(super) const READ_TIMEOUT: Duration = Duration::from_secs(30);
 /// Drops a line longer than `MAX_LINE`, up to its next newline, and a
 /// line that is not UTF-8, so a wrong port cannot fill memory.
 #[derive(Default)]
-pub(super) struct LineSplitter {
+pub(crate) struct LineSplitter {
     line: Vec<u8>,
     overflow: bool,
 }
 
 impl LineSplitter {
-    pub(super) fn push(&mut self, bytes: &[u8]) -> Vec<String> {
+    pub(crate) fn push(&mut self, bytes: &[u8]) -> Vec<String> {
         let mut lines = Vec::new();
         for &byte in bytes {
             if byte == b'\n' {

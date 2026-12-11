@@ -119,7 +119,7 @@ At first launch, `default/plotter.toml` is created with default values. It can t
 
 ```toml
 [input]
-source = "signalk"   # "signalk", "nmea0183", "usb" or "nmea2k" (not supported yet)
+source = "signalk"   # "signalk", "nmea0183", "usb", "gpsd" or "nmea2k" (not supported yet)
 ```
 
 The app reads live boat data from one source, chosen at start. With no `[input]` table, it reads Signal K. With `nmea2k`, an unknown word, or a bad setting in the chosen source's table (URL, address, port, baud rate or talker), it logs an ERROR and runs with no live data: an input setting never stops the start.
@@ -240,6 +240,20 @@ talker = ""            # for example "GN"; empty: every talker
 Used when `source = "usb"`. The application reads NMEA 0183 directly from
 the serial port. No GPSD server is required. The same source works on Linux
 and Windows when the GPS appears as a serial device.
+
+### GPSD
+
+```toml
+[input]
+source = "gpsd"
+
+[gpsd]
+address = "127.0.0.1:2947"
+```
+
+Used when `source = "gpsd"`. The application connects to the GPSD JSON
+protocol over TCP and requests `TPV` position reports and `ATT` heading
+reports. The GPSD server can run on the same computer or on another device.
 
 ### GPS-derived speed and course
 

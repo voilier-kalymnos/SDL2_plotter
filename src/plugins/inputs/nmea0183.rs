@@ -3,7 +3,7 @@
 //! read; see `docs/nmea0183-input-design.md`.
 
 mod aivdm;
-pub(super) mod transport;
+pub(crate) mod transport;
 
 use std::time::{Duration, Instant};
 
