@@ -18,7 +18,7 @@ level = "info"
 gpx_directory = "~/gpx"
 
 [input]
-# Sources: "signalk", "nmea0183", "usb", or "nmea2k" (not supported yet).
+# Sources: "signalk", "nmea0183", "usb", "gpsd", or "nmea2k" (not supported yet).
 source = "signalk"
 
 # To use a USB GPS directly, set source = "usb".
