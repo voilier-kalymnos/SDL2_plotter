@@ -95,7 +95,7 @@ sudo apt install build-essential pkg-config libssl-dev dpkg-dev \
   libsdl2-dev libsdl2-ttf-dev libsdl2-gfx-dev \
   libgbm-dev libegl1-mesa-dev
 ./packaging/build-deb.sh
-sudo apt install ./dist/sdl2-plotter_0.1.3_arm64.deb
+sudo apt install ./dist/sdl2-plotter_0.1.5_arm64.deb
 ```
 
 The package installs the application in `/opt/sdl2-plotter` and adds the
@@ -114,6 +114,8 @@ sdl2-plotter
 ## Configuration
 
 At first launch, `default/plotter.toml` is created with default values. It can then be edited without recompiling the application.
+When the package is upgraded, an unchanged configuration receives the new defaults.
+If you edited the file, the launcher keeps your settings.
 
 ### Input
 
