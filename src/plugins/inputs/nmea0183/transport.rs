@@ -15,14 +15,28 @@ pub(super) const READ_TIMEOUT: Duration = Duration::from_secs(30);
 /// Cuts a byte stream into lines. Keeps a partial line between reads.
 /// Drops a line longer than `MAX_LINE`, up to its next newline, and a
 /// line that is not UTF-8, so a wrong port cannot fill memory.
-#[derive(Default)]
-pub(super) struct LineSplitter {
+pub(crate) struct LineSplitter {
     line: Vec<u8>,
     overflow: bool,
+    max_line: usize,
+}
+
+impl Default for LineSplitter {
+    fn default() -> Self {
+        Self::with_max(MAX_LINE)
+    }
 }
 
 impl LineSplitter {
-    pub fn push(&mut self, bytes: &[u8]) -> Vec<String> {
+    pub(crate) fn with_max(max_line: usize) -> Self {
+        Self {
+            line: Vec::new(),
+            overflow: false,
+            max_line,
+        }
+    }
+
+    pub(crate) fn push(&mut self, bytes: &[u8]) -> Vec<String> {
         let mut lines = Vec::new();
         for &byte in bytes {
             if byte == b'\n' {
@@ -37,7 +51,7 @@ impl LineSplitter {
                 self.overflow = false;
             } else if !self.overflow {
                 self.line.push(byte);
-                if self.line.len() > MAX_LINE {
+                if self.line.len() > self.max_line {
                     self.line.clear();
                     self.overflow = true;
                 }
@@ -185,6 +199,16 @@ mod tests {
         let line = format!("\\s:sim,c:1764000000*00\\${}*00", "x".repeat(79));
         let mut s = LineSplitter::default();
         assert_eq!(s.push(format!("{line}\r\n").as_bytes()).len(), 1);
+    }
+
+    #[test]
+    fn a_custom_limit_accepts_long_json_lines() {
+        let mut s = LineSplitter::with_max(512);
+        let line = format!(
+            "{{\"class\":\"TPV\",\"padding\":\"{}\"}}\n",
+            "x".repeat(300)
+        );
+        assert_eq!(s.push(line.as_bytes()).len(), 1);
     }
 
     #[test]

@@ -9,6 +9,8 @@ pub struct AppConfig {
     pub input: InputConfig,
     pub signalk: SignalKConfig,
     pub nmea0183: Nmea0183Config,
+    pub usb: UsbConfig,
+    pub gpsd: GpsdConfig,
     pub charts: ChartsConfig,
     pub window: WindowConfig,
     pub fonts: FontConfig,
@@ -46,6 +48,8 @@ pub enum InputSource {
     #[default]
     Signalk,
     Nmea0183,
+    Usb,
+    Gpsd,
     /// Accepted, not supported yet: the app runs with no live data.
     Nmea2k,
     Unknown(String),
@@ -56,6 +60,8 @@ impl From<String> for InputSource {
         match word.as_str() {
             "signalk" => Self::Signalk,
             "nmea0183" => Self::Nmea0183,
+            "usb" => Self::Usb,
+            "gpsd" => Self::Gpsd,
             "nmea2k" => Self::Nmea2k,
             _ => Self::Unknown(word),
         }
@@ -67,6 +73,8 @@ impl From<InputSource> for String {
         match source {
             InputSource::Signalk => "signalk".into(),
             InputSource::Nmea0183 => "nmea0183".into(),
+            InputSource::Usb => "usb".into(),
+            InputSource::Gpsd => "gpsd".into(),
             InputSource::Nmea2k => "nmea2k".into(),
             InputSource::Unknown(word) => word,
         }
@@ -98,6 +106,23 @@ pub struct Nmea0183Config {
     /// (for example "GN"), for a
     /// multiplexer that mixes two GPS receivers. Empty: every talker.
     pub talker: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
+pub struct UsbConfig {
+    /// Serial device path, for example `/dev/ttyUSB0` or `COM3`.
+    pub port: String,
+    pub baud_rate: u32,
+    /// Read position sentences from this talker only. Empty: every talker.
+    pub talker: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
+pub struct GpsdConfig {
+    /// GPSD TCP address, usually `127.0.0.1:2947`.
+    pub address: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -275,8 +300,9 @@ impl AppConfig {
     }
 
     /// Why the live-data source cannot start, if it cannot: a bad Signal K
-    /// URL or path, a bad NMEA 0183 address or talker, an unknown or
-    /// unsupported `[input] source`. The app then logs it as an ERROR and
+    /// URL or path, a bad NMEA 0183 address or talker, a bad USB port or
+    /// talker, or an unknown or unsupported `[input] source`. The app then
+    /// logs it as an ERROR and
     /// runs with no live data; it is never a reason to stop.
     pub fn input_error(&self) -> Option<String> {
         match &self.input.source {
@@ -334,9 +360,38 @@ impl AppConfig {
                 }
                 None
             }
+            InputSource::Usb => {
+                if self.usb.port.trim().is_empty() {
+                    return Some("usb.port ne peut pas être vide".into());
+                }
+                if !(300..=115_200).contains(&self.usb.baud_rate) {
+                    return Some(format!(
+                        "usb.baud_rate doit être entre 300 et 115200: {}",
+                        self.usb.baud_rate
+                    ));
+                }
+                let talker = &self.usb.talker;
+                if !talker.is_empty()
+                    && !(talker.len() == 2 && talker.bytes().all(|b| b.is_ascii_uppercase()))
+                {
+                    return Some(format!(
+                        "usb.talker doit être vide ou deux lettres majuscules (par ex. GN): {talker:?}"
+                    ));
+                }
+                None
+            }
+            InputSource::Gpsd => {
+                if !is_host_and_port(&self.gpsd.address) {
+                    return Some(format!(
+                        "gpsd.address doit être hôte:port (par ex. 127.0.0.1:2947): {:?}",
+                        self.gpsd.address
+                    ));
+                }
+                None
+            }
             InputSource::Nmea2k => Some("Entrée NMEA 2000 pas encore prise en charge".into()),
             InputSource::Unknown(word) => Some(format!(
-                "input.source inconnue: {word:?} (signalk, nmea0183 ou nmea2k)"
+                "input.source inconnue: {word:?} (signalk, nmea0183, usb, gpsd ou nmea2k)"
             )),
         }
     }
@@ -450,6 +505,24 @@ impl Default for Nmea0183Config {
             transport: Transport::Tcp,
             address: "127.0.0.1:10110".into(),
             talker: String::new(),
+        }
+    }
+}
+
+impl Default for UsbConfig {
+    fn default() -> Self {
+        Self {
+            port: "/dev/ttyUSB0".into(),
+            baud_rate: 4800,
+            talker: String::new(),
+        }
+    }
+}
+
+impl Default for GpsdConfig {
+    fn default() -> Self {
+        Self {
+            address: "127.0.0.1:2947".into(),
         }
     }
 }
@@ -662,6 +735,37 @@ address = \"0.0.0.0:10110\"
     }
 
     #[test]
+    fn usb_input_reads_its_own_table() {
+        let config: AppConfig = toml::from_str(
+            "[input]
+source = \"usb\"
+[usb]
+port = \"COM3\"
+baud_rate = 9600
+talker = \"GN\"
+",
+        )
+        .unwrap();
+        assert_eq!(config.input.source, InputSource::Usb);
+        assert_eq!(config.usb.port, "COM3");
+        assert_eq!(config.usb.baud_rate, 9600);
+        assert_eq!(config.usb.talker, "GN");
+        config.validate().unwrap();
+        assert_eq!(config.input_error(), None);
+    }
+
+    #[test]
+    fn gpsd_input_reads_its_own_table() {
+        let config: AppConfig =
+            toml::from_str("[input]\nsource = \"gpsd\"\n[gpsd]\naddress = \"gpsd.local:2947\"\n")
+                .unwrap();
+        assert_eq!(config.input.source, InputSource::Gpsd);
+        assert_eq!(config.gpsd.address, "gpsd.local:2947");
+        config.validate().unwrap();
+        assert_eq!(config.input_error(), None);
+    }
+
+    #[test]
     fn an_unknown_diagnostics_level_is_rejected() {
         let mut config = AppConfig::default();
         config.diagnostics.level = "verbose".into();
@@ -686,6 +790,30 @@ address = \"0.0.0.0:10110\"
         for bad in ["", "10110", "host:", ":10110", "host:99999"] {
             config.nmea0183.address = bad.into();
             assert!(config.input_error().is_some(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_bad_usb_setting_is_an_input_error_not_a_start_error() {
+        let mut config = AppConfig::default();
+        config.input.source = InputSource::Usb;
+        config.usb.port.clear();
+        assert!(config.input_error().unwrap().contains("usb.port"));
+        config.usb.port = "COM3".into();
+        config.usb.baud_rate = 0;
+        assert!(config.input_error().unwrap().contains("usb.baud_rate"));
+        config.usb.baud_rate = 4800;
+        config.usb.talker = "gn".into();
+        assert!(config.input_error().unwrap().contains("usb.talker"));
+    }
+
+    #[test]
+    fn a_bad_gpsd_address_is_an_input_error_not_a_start_error() {
+        let mut config = AppConfig::default();
+        config.input.source = InputSource::Gpsd;
+        for bad in ["", "2947", "gpsd:", ":2947", "gpsd:99999"] {
+            config.gpsd.address = bad.into();
+            assert!(config.input_error().unwrap().contains("gpsd.address"));
         }
     }
 

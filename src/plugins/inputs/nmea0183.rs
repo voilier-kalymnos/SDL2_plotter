@@ -3,16 +3,18 @@
 //! read; see `docs/nmea0183-input-design.md`.
 
 mod aivdm;
-mod transport;
+pub(crate) mod transport;
 
 use std::time::{Duration, Instant};
 
 use std::collections::HashMap;
 
 use crate::boat::{BoatState, FixGuard, HEADING_TIMEOUT};
-use crate::config::{Nmea0183Config, Transport};
+use crate::config::{Nmea0183Config, Transport, UsbConfig};
 use crate::feed::LiveFeed;
 use crate::plugins::ais::AisTarget;
+
+pub(super) mod usb;
 
 /// With no RMC for this long, GGA and GLL give the position and VTG the
 /// speed and course.
@@ -33,32 +35,43 @@ pub async fn run(config: Nmea0183Config, feed: LiveFeed) {
     );
     let mut decoder = Decoder::with_talker(&config.talker);
     let mut last_bound = Instant::now();
-    let on_line = |line: &str| {
-        let now = Instant::now();
-        // A line that makes the decoder panic is dropped, not the source.
-        let Some(update) = crate::diagnostics::survive(|| decoder.apply(line, now)) else {
-            return;
-        };
-        if update.boat_changed {
-            let _ = feed.boat.send(decoder.boat());
-        }
-        if let Some(position) = update.track_point {
-            let _ = feed.track.send(position);
-        }
-        // Silent targets, and the oldest above the cap, go at most once a
-        // second, so the map stays bounded.
-        let mut ais_changed = update.ais_changed;
-        if now.duration_since(last_bound) >= std::time::Duration::from_secs(1) {
-            ais_changed |= decoder.bound_ais(now);
-            last_bound = now;
-        }
-        if ais_changed {
-            let _ = feed.ais.send(decoder.ais_targets());
-        }
-    };
+    let on_line = |line: &str| publish_line(&mut decoder, &feed, line, &mut last_bound);
     match config.transport {
         Transport::Tcp => transport::tcp(&config.address, on_line).await,
         Transport::Udp => transport::udp(&config.address, on_line).await,
+    }
+}
+
+pub async fn run_usb(config: UsbConfig, feed: LiveFeed) {
+    usb::run(config, feed).await;
+}
+
+pub(super) fn publish_line(
+    decoder: &mut Decoder,
+    feed: &LiveFeed,
+    line: &str,
+    last_bound: &mut Instant,
+) {
+    let now = Instant::now();
+    // A line that makes the decoder panic is dropped, not the source.
+    let Some(update) = crate::diagnostics::survive(|| decoder.apply(line, now)) else {
+        return;
+    };
+    if update.boat_changed {
+        let _ = feed.boat.send(decoder.boat());
+    }
+    if let Some(position) = update.track_point {
+        let _ = feed.track.send(position);
+    }
+    // Silent targets, and the oldest above the cap, go at most once a
+    // second, so the map stays bounded.
+    let mut ais_changed = update.ais_changed;
+    if now.duration_since(*last_bound) >= std::time::Duration::from_secs(1) {
+        ais_changed |= decoder.bound_ais(now);
+        *last_bound = now;
+    }
+    if ais_changed {
+        let _ = feed.ais.send(decoder.ais_targets());
     }
 }
 
@@ -74,7 +87,7 @@ pub struct Update {
 }
 
 /// The boat as the sentences so far describe it.
-pub struct Decoder {
+pub(super) struct Decoder {
     boat: BoatState,
     /// When the last HDT came. HDG is ignored while it is fresh.
     hdt_at: Option<Instant>,

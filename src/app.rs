@@ -239,6 +239,12 @@ impl<'ttf> Plotter<'ttf> {
                     feed,
                 ));
             }
+            (InputSource::Usb, None) => {
+                tokio::spawn(plugins::inputs::nmea0183::run_usb(config.usb.clone(), feed));
+            }
+            (InputSource::Gpsd, None) => {
+                tokio::spawn(plugins::inputs::gpsd::run(config.gpsd.clone(), feed));
+            }
             // input_error reports these; this arm only keeps the match whole.
             (source @ (InputSource::Nmea2k | InputSource::Unknown(_)), None) => {
                 tokio::spawn(crate::feed::idle(
