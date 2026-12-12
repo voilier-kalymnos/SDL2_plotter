@@ -3,6 +3,9 @@ set -eu
 
 INSTALL_DIR=/opt/sdl2-plotter
 DATA_DIR="${XDG_DATA_HOME:-"$HOME/.local/share"}/sdl2-plotter"
+DEFAULT_CONFIG="$INSTALL_DIR/default/plotter.toml"
+USER_CONFIG="$DATA_DIR/default/plotter.toml"
+LAST_DEFAULT="$DATA_DIR/default/.plotter.toml.package-default"
 
 mkdir -p "$DATA_DIR/default" "$HOME/map" "$HOME/gpx" "$DATA_DIR/settings" "$DATA_DIR/export"
 
@@ -10,9 +13,24 @@ if [ ! -e "$DATA_DIR/assets" ]; then
     ln -s "$INSTALL_DIR/assets" "$DATA_DIR/assets"
 fi
 
-if [ ! -f "$DATA_DIR/default/plotter.toml" ]; then
-    cp "$INSTALL_DIR/default/plotter.toml" "$DATA_DIR/default/plotter.toml"
+copy_config() {
+    temporary="$1.tmp.$$"
+    cp "$DEFAULT_CONFIG" "$temporary"
+    mv -f "$temporary" "$1"
+}
+
+if [ ! -f "$USER_CONFIG" ]; then
+    copy_config "$USER_CONFIG"
+elif [ -f "$LAST_DEFAULT" ]; then
+    if cmp -s "$USER_CONFIG" "$LAST_DEFAULT"; then
+        copy_config "$USER_CONFIG"
+    fi
+elif [ "$DEFAULT_CONFIG" -nt "$USER_CONFIG" ]; then
+    # Upgrade existing installations that predate the default snapshot.
+    copy_config "$USER_CONFIG"
 fi
+
+copy_config "$LAST_DEFAULT"
 
 cd "$DATA_DIR"
 exec "$INSTALL_DIR/plotter" "$@"

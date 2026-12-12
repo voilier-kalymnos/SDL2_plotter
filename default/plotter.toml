@@ -24,10 +24,12 @@ source = "signalk"
 # To use a USB GPS directly, set source = "usb".
 # Use "/dev/ttyUSB0" or "/dev/ttyACM0" on Linux, and "COM3" on Windows.
 [usb]
-port = "/dev/ttyUSB0"
+port = "/dev/ttyACM0"
 baud_rate = 4800
 talker = ""
 
+[gpsd]
+address = "127.0.0.1:2947"
 [signalk]
 url = "192.168.3.2"
 
