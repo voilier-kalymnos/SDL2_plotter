@@ -30,7 +30,6 @@ talker = ""
 
 [gpsd]
 address = "127.0.0.1:2947"
-
 [signalk]
 url = "192.168.3.2"
 
