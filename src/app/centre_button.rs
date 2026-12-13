@@ -121,7 +121,7 @@ mod tests {
             assert_eq!(a.right(), w as i32 - 10);
             assert!(a.bottom() <= h as i32 - 32, "{a:?} over the status bar");
             assert!(a.y() > h as i32 / 2, "{a:?} not at the bottom");
-            let photo = super::super::photo_button::area(h);
+            let photo = super::super::photo_button::area(w, h);
             assert!(!a.has_intersection(photo), "clear of the photo button");
         }
     }

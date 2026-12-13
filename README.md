@@ -114,6 +114,10 @@ sdl2-plotter
 ## Configuration
 
 At first launch, `default/plotter.toml` is created with default values. It can then be edited without recompiling the application.
+On the first launch, the application opens a setup wizard for the position source,
+its address, the chart paths, fullscreen mode and MJPEG streaming.
+The same wizard is available from `App > Configuration...`; the application
+restarts after saving these settings.
 When the package is upgraded, an unchanged configuration receives the new defaults.
 If you edited the file, the launcher keeps your settings.
 
@@ -203,6 +207,7 @@ course_over_ground = "navigation.courseOverGroundLastMinute"
 speed_over_ground = "navigation.speedOverGroundLastMinute"
 heading = "navigation.headingTrue"
 magnetic_variation = "navigation.magneticVariation"
+depth_below_surface = "environment.depth.belowSurface"
 datetime = "navigation.datetime"
 ais_position = "navigation.position"
 ais_name = "name"
@@ -316,7 +321,9 @@ height = 800
 
 ### Plugins
 
-The navigation panel shows SOG, COG, wind data and the wind rose.
+The navigation panel shows SOG, COG, depth below the surface, wind data and the
+wind rose. Depth is read from the configured Signal K path and displayed in
+metres.
 
 ```toml
 [plugins]

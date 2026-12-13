@@ -2,7 +2,7 @@ use anyhow::{bail, Context};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
 #[derive(Default)]
 pub struct AppConfig {
@@ -141,6 +141,7 @@ pub struct SignalKPaths {
     pub true_wind_speed: String,
     pub true_wind_speed_max: String,
     pub true_wind_angle: String,
+    pub depth_below_surface: String,
     pub heading: String,
     /// Radians, east positive.
     pub magnetic_variation: String,
@@ -156,14 +157,14 @@ pub struct SignalKPaths {
     pub ais_nav_state: String,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ChartsConfig {
     pub directory: String,
     pub default: String,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct WindowConfig {
     pub title: String,
@@ -172,7 +173,7 @@ pub struct WindowConfig {
     pub height: u32,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct FontConfig {
     pub file: String,
@@ -232,7 +233,7 @@ pub struct RenderingConfig {
     pub prefetch_margin: i64,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct TrackConfig {
     pub checkpoint_interval_seconds: u64,
@@ -284,7 +285,7 @@ impl AppConfig {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 let config = Self::default();
                 let contents = toml::to_string_pretty(&config)?;
-                fs::write(path, contents).with_context(|| {
+                crate::geo_data::atomic_write(path, contents.as_bytes()).with_context(|| {
                     format!("Impossible de créer la configuration {}", path.display())
                 })?;
                 config
@@ -297,6 +298,18 @@ impl AppConfig {
         };
         config.validate()?;
         Ok(config)
+    }
+
+    pub fn save(&self, path: &Path) -> anyhow::Result<()> {
+        self.validate()?;
+        let contents = toml::to_string_pretty(self)?;
+        crate::geo_data::atomic_write(path, contents.as_bytes()).with_context(|| {
+            format!(
+                "Impossible de sauvegarder la configuration {}",
+                path.display()
+            )
+        })?;
+        Ok(())
     }
 
     /// Why the live-data source cannot start, if it cannot: a bad Signal K
@@ -396,7 +409,7 @@ impl AppConfig {
         }
     }
 
-    fn validate(&self) -> anyhow::Result<()> {
+    pub fn validate(&self) -> anyhow::Result<()> {
         if crate::diagnostics::Level::parse(&self.diagnostics.level).is_none() {
             bail!("diagnostics.level doit être debug, info, warn, error ou panic");
         }
@@ -545,6 +558,7 @@ impl Default for SignalKPaths {
             true_wind_speed: "environment.wind.speedTrue".into(),
             true_wind_speed_max: "environment.wind.speedTrue.Max".into(),
             true_wind_angle: "environment.wind.angleTrue".into(),
+            depth_below_surface: "environment.depth.belowSurface".into(),
             heading: "navigation.headingTrue".into(),
             magnetic_variation: "navigation.magneticVariation".into(),
             datetime: "navigation.datetime".into(),

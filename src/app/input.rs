@@ -14,6 +14,7 @@ use super::confirm_dialog::ConfirmAction;
 use super::export_dialog::ExportDialogResult;
 use super::gesture::Gesture;
 use super::import_dialog::ImportDialogResult;
+use super::panel_buttons;
 use super::tools::{ClickRequest, Target};
 use super::{AppAction, Mouse, Plotter};
 use crate::screen::Screen;
@@ -495,6 +496,18 @@ impl Plotter<'_> {
             && self.session.photo_button().is_some()
         {
             self.execute_action(AppAction::NextPhoto);
+        } else if self
+            .panel_buttons
+            .area(panel_buttons::Kind::Navigation)
+            .contains_point((x as i32, y as i32))
+        {
+            self.execute_action(AppAction::ToggleNavigationPanel);
+        } else if self
+            .panel_buttons
+            .area(panel_buttons::Kind::Pypilot)
+            .contains_point((x as i32, y as i32))
+        {
+            self.execute_action(AppAction::TogglePypilotPanel);
         } else {
             self.gestures
                 .press(Point::new(x as i32, y as i32), Instant::now());

@@ -6,7 +6,7 @@ use sdl2::ttf::{Font, Sdl2TtfContext};
 use std::f64::consts::TAU;
 
 use crate::boat::BoatState;
-use crate::config::FontConfig;
+use crate::config::{FontConfig, InputSource};
 use crate::screen::{draw_text, TextAlign};
 
 const PANEL_WIDTH_RATIO: f32 = 0.20;
@@ -25,6 +25,7 @@ pub(crate) struct NavigationPanel<'ttf> {
     value_font: Font<'ttf, 'static>,
     rose_texture: Option<Texture>,
     rose_width: u32,
+    source_name: String,
 }
 
 impl<'ttf> NavigationPanel<'ttf> {
@@ -32,6 +33,7 @@ impl<'ttf> NavigationPanel<'ttf> {
         ttf_context: &'ttf Sdl2TtfContext,
         fonts: &FontConfig,
         panel_width: u32,
+        source: &InputSource,
     ) -> Result<Self, String> {
         let mut panel = Self {
             font: ttf_context.load_font(&fonts.file, fonts.ui_size)?,
@@ -39,6 +41,7 @@ impl<'ttf> NavigationPanel<'ttf> {
                 .load_font(&fonts.file, fonts.ui_size.saturating_mul(VALUE_FONT_SCALE))?,
             rose_texture: None,
             rose_width: 0,
+            source_name: source_label(source).to_string(),
         };
         panel.rose_width = panel_width;
         Ok(panel)
@@ -80,9 +83,41 @@ impl<'ttf> NavigationPanel<'ttf> {
             TextAlign::Left,
             Color::WHITE,
         )?;
+        let status = format!(
+            "Source: {} - {}",
+            self.source_name,
+            if boat.source_connected {
+                "Connected"
+            } else {
+                "Disconnected"
+            }
+        );
+        draw_text(
+            canvas,
+            &self.font,
+            &status,
+            Rect::new(
+                12,
+                (top + TITLE_HEIGHT) as i32,
+                width.saturating_sub(24),
+                26,
+            ),
+            TextAlign::Left,
+            if boat.source_connected {
+                Color::RGB(120, 220, 130)
+            } else {
+                Color::RGB(240, 150, 120)
+            },
+        )?;
+        let source_separator_y = top + TITLE_HEIGHT + 27;
+        canvas.set_draw_color(Color::RGB(100, 110, 125));
+        canvas.draw_line(
+            Point::new(12, source_separator_y as i32),
+            Point::new(width.saturating_sub(12) as i32, source_separator_y as i32),
+        )?;
         let half_width = width / 2;
         let metric_width = half_width.saturating_sub(18);
-        let metric_top = top + TITLE_HEIGHT + 4;
+        let metric_top = source_separator_y + 7;
         draw_metric(
             canvas,
             &self.font,
@@ -140,7 +175,28 @@ impl<'ttf> NavigationPanel<'ttf> {
             ),
             TextAlign::Right,
         )?;
-        let separator_y = metric_bottom + METRIC_HEIGHT + 2;
+        let wind_separator_y = metric_bottom + METRIC_HEIGHT + 2;
+        canvas.set_draw_color(Color::RGB(100, 110, 125));
+        canvas.draw_line(
+            Point::new(12, wind_separator_y as i32),
+            Point::new(width.saturating_sub(12) as i32, wind_separator_y as i32),
+        )?;
+        let depth_top = wind_separator_y + 7;
+        draw_metric(
+            canvas,
+            &self.font,
+            &self.value_font,
+            "DEPTH",
+            &format_depth(boat.depth_below_surface),
+            Rect::new(
+                12,
+                depth_top as i32,
+                width.saturating_sub(24),
+                METRIC_HEIGHT,
+            ),
+            TextAlign::Left,
+        )?;
+        let separator_y = depth_top + METRIC_HEIGHT + 2;
         canvas.set_draw_color(Color::RGB(100, 110, 125));
         canvas.draw_line(
             Point::new(12, separator_y as i32),
@@ -192,6 +248,17 @@ impl<'ttf> NavigationPanel<'ttf> {
         self.rose_texture = Some(texture);
         self.rose_width = panel_width;
         Ok(())
+    }
+}
+
+fn source_label(source: &InputSource) -> &'static str {
+    match source {
+        InputSource::Signalk => "Signal K",
+        InputSource::Nmea0183 => "NMEA 0183",
+        InputSource::Usb => "USB GPS",
+        InputSource::Gpsd => "GPSD",
+        InputSource::Nmea2k => "NMEA 2000",
+        InputSource::Unknown(_) => "Unknown",
     }
 }
 
@@ -412,6 +479,10 @@ fn format_wind_speed_option(speed_mps: Option<f64>) -> String {
         || "--".into(),
         |speed| format!("{:.0} kn", speed * 3600.0 / 1852.0),
     )
+}
+
+fn format_depth(depth_m: Option<f64>) -> String {
+    depth_m.map_or_else(|| "--".into(), |depth| format!("{depth:.1} m"))
 }
 
 fn format_angle(angle: Option<f64>) -> String {

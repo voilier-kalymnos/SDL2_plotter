@@ -18,6 +18,8 @@ pub struct BoatState {
     pub longitude: f64,
     pub latitude: f64,
     pub position_valid: bool,
+    /// Whether the live input source is currently connected.
+    pub source_connected: bool,
     pub speed_over_ground: f64,
     pub course_over_ground: f64,
     /// True wind speed in metres per second.
@@ -26,6 +28,8 @@ pub struct BoatState {
     pub true_wind_speed_max: Option<f64>,
     /// True wind angle in radians, clockwise from the bow.
     pub true_wind_angle: Option<f64>,
+    /// Depth below the water surface in metres.
+    pub depth_below_surface: Option<f64>,
     /// True heading in radians, when a source gives one.
     pub heading: Option<f64>,
     /// When the source last received a valid position. `None` until the
@@ -51,11 +55,13 @@ impl BoatState {
             longitude: 0.0,
             latitude: 0.0,
             position_valid: false,
+            source_connected: false,
             speed_over_ground: 0.0,
             course_over_ground: 0.0,
             true_wind_speed: None,
             true_wind_speed_max: None,
             true_wind_angle: None,
+            depth_below_surface: None,
             heading: None,
             fixed_at: None,
             heading_at: None,

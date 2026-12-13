@@ -1,0 +1,3 @@
+The steering.svg and sail-boat.svg icons come from Material Design Icons.
+They are distributed under the Apache License 2.0.
+Source: https://github.com/Templarian/MaterialDesign

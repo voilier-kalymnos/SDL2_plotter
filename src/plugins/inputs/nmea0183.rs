@@ -58,7 +58,9 @@ pub(super) fn publish_line(
         return;
     };
     if update.boat_changed {
-        let _ = feed.boat.send(decoder.boat());
+        let mut boat = decoder.boat();
+        boat.source_connected = true;
+        let _ = feed.boat.send(boat);
     }
     if let Some(position) = update.track_point {
         let _ = feed.track.send(position);

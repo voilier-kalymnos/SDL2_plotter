@@ -202,6 +202,9 @@ impl Plotter<'_> {
         self.centre_button
             .show(&mut screen.canvas, self.session.centre_button())
             .map_err(anyhow::Error::msg)?;
+        self.panel_buttons
+            .show(&mut screen.canvas, &self.session)
+            .map_err(anyhow::Error::msg)?;
         screen
             .night_rect(self.centre_button.area(), NIGHT_OPACITY)
             .map_err(anyhow::Error::msg)?;

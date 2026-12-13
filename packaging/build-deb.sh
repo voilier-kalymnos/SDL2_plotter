@@ -42,6 +42,9 @@ cp "$ROOT/packaging/sdl2-plotter.desktop" \
     "$BUILD_DIR/usr/share/applications/sdl2-plotter.desktop"
 cp "$ROOT/target/release/plotter" "$BUILD_DIR/opt/sdl2-plotter/plotter"
 cp "$ROOT/assets/Montserrat-Regular.ttf" "$BUILD_DIR/opt/sdl2-plotter/assets/"
+cp "$ROOT/assets/steering.svg" "$ROOT/assets/sail-boat.svg" \
+    "$ROOT/assets/MaterialDesignIcons-LICENSE.txt" \
+    "$BUILD_DIR/opt/sdl2-plotter/assets/"
 cp "$DEFAULT_CHART" "$BUILD_DIR/opt/sdl2-plotter/assets/OSM.mbtiles"
 cp "$ROOT/default/plotter.toml" "$BUILD_DIR/opt/sdl2-plotter/default/"
 

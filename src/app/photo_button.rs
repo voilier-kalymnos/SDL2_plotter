@@ -25,10 +25,10 @@ const EMPTY: Color = Color::RGB(60, 60, 60);
 const LABEL_BACKING: Color = Color::RGBA(0, 0, 0, 170);
 
 /// Where the button sits on a screen of the given size.
-pub(super) fn area(screen_height: u32) -> Rect {
+pub(super) fn area(screen_width: u32, screen_height: u32) -> Rect {
     Rect::new(
-        MARGIN,
-        screen_height as i32 - STATUS_BAR - MARGIN - SIZE as i32,
+        screen_width as i32 - MARGIN - SIZE as i32,
+        screen_height as i32 - STATUS_BAR - MARGIN - SIZE as i32 - SIZE as i32 - MARGIN,
         SIZE,
         SIZE,
     )
@@ -36,6 +36,7 @@ pub(super) fn area(screen_height: u32) -> Rect {
 
 pub(super) struct PhotoButtonView<'ttf> {
     font: Font<'ttf, 'static>,
+    width: u32,
     height: u32,
     /// The thumbnail last uploaded, so an unchanged one is not sent again.
     uploaded: Option<(Arc<RgbaImage>, Texture)>,
@@ -46,11 +47,13 @@ pub(super) struct PhotoButtonView<'ttf> {
 impl<'ttf> PhotoButtonView<'ttf> {
     pub(super) fn new(
         ttf_context: &'ttf Sdl2TtfContext,
+        width: u32,
         height: u32,
         fonts: &FontConfig,
     ) -> Result<Self, String> {
         Ok(PhotoButtonView {
             font: ttf_context.load_font(&fonts.file, fonts.ui_size)?,
+            width,
             height,
             uploaded: None,
             upload_failed: false,
@@ -58,11 +61,12 @@ impl<'ttf> PhotoButtonView<'ttf> {
     }
 
     pub(super) fn area(&self) -> Rect {
-        area(self.height)
+        area(self.width, self.height)
     }
 
     /// The window is now `height` high.
-    pub(super) fn resize(&mut self, height: u32) {
+    pub(super) fn resize(&mut self, width: u32, height: u32) {
+        self.width = width;
         self.height = height;
     }
 
@@ -178,8 +182,8 @@ mod tests {
     #[test]
     fn the_button_sits_bottom_left_above_the_status_bar() {
         for h in [800, 480] {
-            let a = area(h);
-            assert_eq!(a.x(), 10);
+            let a = area(1280, h);
+            assert_eq!(a.right(), 1280 - 10);
             assert_eq!((a.width(), a.height()), (72, 72));
             assert!(a.bottom() <= h as i32 - 32, "{a:?} over the status bar");
             assert!(a.y() > h as i32 / 2, "{a:?} not at the bottom");

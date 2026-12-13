@@ -23,6 +23,7 @@ mod overlay;
 mod plugins;
 mod route;
 mod screen;
+mod setup;
 mod state;
 mod topbar;
 mod track;
@@ -64,13 +65,26 @@ async fn main() -> anyhow::Result<()> {
 }
 
 async fn run() -> anyhow::Result<()> {
-    let config = config::AppConfig::load_or_create(std::path::Path::new(DEFAULT_PLOTTER))?;
-    let log_level = diagnostics::Level::parse(&config.diagnostics.level)
-        .expect("diagnostics.level was validated when the configuration loaded");
-    if std::env::var_os(diagnostics::LEVEL_ENV_VAR).is_none() {
-        diagnostics::set_min_level(log_level);
-    }
+    let config_path = std::path::Path::new(DEFAULT_PLOTTER);
+    let config_was_missing = !config_path.exists();
+    let mut config = config::AppConfig::load_or_create(config_path)?;
+    let setup_marker = std::path::Path::new("default/.setup-complete");
+    let first_run = !setup_marker.exists()
+        && (config_was_missing || config_matches_package_default(config_path));
     let mut sdl = screen::MoteurSdl::init().map_err(anyhow::Error::msg)?;
+    if first_run {
+        let mut setup_config = config.clone();
+        setup::run(
+            &sdl.context,
+            &sdl.ttf_context,
+            &mut sdl.event_pump,
+            &mut setup_config,
+        )
+        .map_err(anyhow::Error::msg)?;
+        setup_config.save(config_path)?;
+        crate::geo_data::atomic_write(setup_marker, b"completed\n")?;
+        config = setup_config;
+    }
     diagnostics::record("INFO", "SDL initialisé");
     let mut screen = screen::Screen::new(
         &sdl.ttf_context,
@@ -104,6 +118,11 @@ async fn run() -> anyhow::Result<()> {
             None
         }
     };
+    let log_level = diagnostics::Level::parse(&config.diagnostics.level)
+        .expect("diagnostics.level was validated when the configuration loaded");
+    if std::env::var_os(diagnostics::LEVEL_ENV_VAR).is_none() {
+        diagnostics::set_min_level(log_level);
+    }
     let mut plotter = app::Plotter::new(
         &sdl.context,
         &sdl.ttf_context,
@@ -121,10 +140,29 @@ async fn run() -> anyhow::Result<()> {
         }
     }
     diagnostics::record("INFO", "Application initialisée");
-    plotter.main_loop(
+    let result = plotter.main_loop(
+        &sdl.context,
         &mut sdl.event_pump,
         &mut screen,
         &texture_creator,
         &mut texture,
-    )
+        config_path,
+    );
+    if result.is_ok() && plotter.restart_requested() {
+        let executable = std::env::current_exe()?;
+        std::process::Command::new(executable)
+            .args(std::env::args_os().skip(1))
+            .spawn()
+            .map_err(|error| anyhow::anyhow!("Impossible de redémarrer plotter: {error}"))?;
+        diagnostics::record("INFO", "Redémarrage de plotter lancé");
+    }
+    result
+}
+
+fn config_matches_package_default(path: &std::path::Path) -> bool {
+    let snapshot = path.with_file_name(".plotter.toml.package-default");
+    match (std::fs::read(path), std::fs::read(snapshot)) {
+        (Ok(config), Ok(snapshot)) => config == snapshot,
+        _ => false,
+    }
 }

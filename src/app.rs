@@ -23,6 +23,7 @@ mod export_dialog;
 mod gesture;
 mod import_dialog;
 mod input;
+mod panel_buttons;
 mod photo_button;
 mod render;
 mod session;
@@ -62,6 +63,7 @@ enum Mouse {
 }
 
 pub(crate) struct Plotter<'ttf> {
+    ttf_context: &'ttf Sdl2TtfContext,
     /// Everything the actions act on; SDL-free and tested on its own.
     session: Session,
     dirty: bool,
@@ -97,6 +99,7 @@ pub(crate) struct Plotter<'ttf> {
     photo_button: photo_button::PhotoButtonView<'ttf>,
     /// The button that centres the chart on the boat.
     centre_button: centre_button::CentreButtonView,
+    panel_buttons: panel_buttons::PanelButtonsView,
     /// The details window of the AIS target tapped.
     ais_info: ais_info::AisInfoView<'ttf>,
     thumbnails: mbtiles_renderer::Thumbnails,
@@ -117,6 +120,8 @@ pub(crate) struct Plotter<'ttf> {
     /// The alarm last announced: `Some(true)` for a target without motion
     /// data, `Some(false)` for a predicted CPA, `None` for no alarm.
     last_alarm_kind: Option<bool>,
+    setup_requested: bool,
+    restart_requested: bool,
 }
 
 /// Every file the plotter reads and writes, apart from the config and the
@@ -269,8 +274,6 @@ impl<'ttf> Plotter<'ttf> {
             ttf_context,
             width,
             &config.fonts,
-            config.plugins.navigation_panel,
-            config.plugins.pypilot,
             config.plugins.ais,
             config.plugins.track,
             config.plugins.magnetic,
@@ -290,7 +293,7 @@ impl<'ttf> Plotter<'ttf> {
             .map_err(anyhow::Error::msg)?;
         let navigation_panel = if config.plugins.navigation_panel {
             Some(
-                NavigationPanel::new(ttf_context, &config.fonts, width)
+                NavigationPanel::new(ttf_context, &config.fonts, width, &config.input.source)
                     .map_err(anyhow::Error::msg)?,
             )
         } else {
@@ -308,8 +311,9 @@ impl<'ttf> Plotter<'ttf> {
         let chart_manager =
             chart_manager::ChartManager::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
-        let photo_button = photo_button::PhotoButtonView::new(ttf_context, height, &config.fonts)
-            .map_err(anyhow::Error::msg)?;
+        let photo_button =
+            photo_button::PhotoButtonView::new(ttf_context, width, height, &config.fonts)
+                .map_err(anyhow::Error::msg)?;
         let ais_info = ais_info::AisInfoView::new(ttf_context, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
         let route = route::Route::load(&files.route);
@@ -346,6 +350,7 @@ impl<'ttf> Plotter<'ttf> {
         );
 
         Ok(Self {
+            ttf_context,
             session,
             dirty: true,
             gestures: GestureRecognizer::new(LONG_CLICK, MOVE_TOLERANCE),
@@ -370,6 +375,7 @@ impl<'ttf> Plotter<'ttf> {
             chart_manager,
             photo_button,
             centre_button: centre_button::CentreButtonView::new(width, height),
+            panel_buttons: panel_buttons::PanelButtonsView::new(width, height),
             ais_info,
             thumbnails: mbtiles_renderer::Thumbnails::new(),
             text_input,
@@ -383,6 +389,8 @@ impl<'ttf> Plotter<'ttf> {
             last_alarm_blink: Instant::now(),
             last_alarm_sound: Instant::now(),
             last_alarm_kind: None,
+            setup_requested: false,
+            restart_requested: false,
         })
     }
 
@@ -443,8 +451,9 @@ impl<'ttf> Plotter<'ttf> {
         self.export_dialog.resize(width, height);
         self.import_dialog.resize(width, height);
         self.chart_manager.resize(width, height);
-        self.photo_button.resize(height);
+        self.photo_button.resize(width, height);
         self.centre_button.resize(width, height);
+        self.panel_buttons.resize(width, height);
         self.ais_info.resize(height);
         self.dirty = true;
         crate::diagnostics::record("INFO", format!("Fenêtre redimensionnée: {width}x{height}"));
@@ -454,13 +463,18 @@ impl<'ttf> Plotter<'ttf> {
     /// One iteration of the main loop, apart from the sleep: events, live
     /// data, the frame, the cursor and tile prefetch. No step in it ends
     /// the loop; see `main_loop`.
+    // The loop receives SDL handles and output paths explicitly to keep its
+    // dependencies visible and testable.
+    #[allow(clippy::too_many_arguments)]
     fn iteration(
         &mut self,
         stats: &mut LoopStats,
+        sdl_context: &sdl2::Sdl,
         event_pump: &mut sdl2::EventPump,
         screen: &mut screen::Screen<'_>,
         texture_creator: &TextureCreator<WindowContext>,
         texture: &mut Texture,
+        config_path: &std::path::Path,
     ) {
         if stats.last_diagnostics.elapsed() >= DIAGNOSTICS_INTERVAL {
             crate::diagnostics::record(
@@ -528,6 +542,44 @@ impl<'ttf> Plotter<'ttf> {
                     format!("Traitement d'un événement SDL lent: {elapsed:?}"),
                 );
             }
+        }
+        if std::mem::take(&mut self.setup_requested) {
+            match crate::config::AppConfig::load_or_create(config_path) {
+                Ok(mut config) => {
+                    let result =
+                        crate::setup::run(sdl_context, self.ttf_context, event_pump, &mut config)
+                            .and_then(|restart| {
+                                config
+                                    .save(config_path)
+                                    .map(|()| restart)
+                                    .map_err(|error| error.to_string())
+                            });
+                    let restart = result.as_ref().ok().copied().unwrap_or(false);
+                    match result {
+                        Ok(true) => crate::diagnostics::record(
+                            "INFO",
+                            "Configuration sauvegardée; redémarrage demandé",
+                        ),
+                        Ok(false) => crate::diagnostics::record(
+                            "INFO",
+                            "Configuration sauvegardée sans redémarrage",
+                        ),
+                        Err(error) => crate::diagnostics::record(
+                            "ERROR",
+                            format!("Assistant de configuration indisponible: {error}"),
+                        ),
+                    }
+                    if restart {
+                        self.restart_requested = true;
+                        self.session.running = false;
+                    }
+                }
+                Err(error) => crate::diagnostics::record(
+                    "ERROR",
+                    format!("Configuration impossible à charger: {error}"),
+                ),
+            }
+            self.dirty = true;
         }
 
         if std::mem::take(&mut self.device_reset) {
@@ -649,7 +701,10 @@ impl<'ttf> Plotter<'ttf> {
     /// Runs an action on the session and schedules a redraw. Opening the
     /// chart manager is the shell's: the window holds SDL state.
     fn execute_action(&mut self, action: AppAction) {
-        if action == AppAction::About {
+        if action == AppAction::OpenSetup {
+            self.setup_requested = true;
+            self.topbar.close();
+        } else if action == AppAction::About {
             self.about_dialog.open();
             self.topbar.close();
         } else if action == AppAction::OpenChartManager {
@@ -765,10 +820,12 @@ impl<'ttf> Plotter<'ttf> {
 
     pub(crate) fn main_loop(
         &mut self,
+        sdl_context: &sdl2::Sdl,
         event_pump: &mut sdl2::EventPump,
         screen: &mut screen::Screen<'_>,
         texture_creator: &TextureCreator<WindowContext>,
         texture: &mut Texture,
+        config_path: &std::path::Path,
     ) -> anyhow::Result<()> {
         let mut stats = LoopStats::new();
         crate::diagnostics::record("INFO", "Boucle SDL démarrée");
@@ -778,7 +835,15 @@ impl<'ttf> Plotter<'ttf> {
             // logged it, the next frame is drawn in full, and an input
             // gesture half done is dropped.
             let survived = crate::diagnostics::survive(|| {
-                self.iteration(&mut stats, event_pump, screen, texture_creator, texture)
+                self.iteration(
+                    &mut stats,
+                    sdl_context,
+                    event_pump,
+                    screen,
+                    texture_creator,
+                    texture,
+                    config_path,
+                )
             });
             if survived.is_none() {
                 self.after_panic();
@@ -804,6 +869,10 @@ impl<'ttf> Plotter<'ttf> {
         }
         crate::diagnostics::record("INFO", "Boucle SDL terminée");
         Ok(())
+    }
+
+    pub(crate) fn restart_requested(&self) -> bool {
+        self.restart_requested
     }
 }
 
@@ -865,13 +934,17 @@ mod tests {
         )
         .unwrap();
         let mut stats = super::LoopStats::new();
-        let mut step = |plotter: &mut super::Plotter, screen: &mut crate::screen::Screen| {
+        let config_path = dir.join("plotter.toml");
+        let mut step = |plotter: &mut super::Plotter<'_>,
+                        screen: &mut crate::screen::Screen<'_>| {
             plotter.iteration(
                 &mut stats,
+                &sdl.context,
                 &mut sdl.event_pump,
                 screen,
                 &texture_creator,
                 &mut texture,
+                &config_path,
             )
         };
 

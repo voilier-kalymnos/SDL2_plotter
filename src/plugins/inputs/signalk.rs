@@ -73,18 +73,20 @@ impl SignalKClient {
     }
 
     /// Reconnecte (par ex. apres une coupure), en gardant les dernieres donnees
-    pub async fn reconnect(&mut self) {
+    pub async fn reconnect(&mut self) -> bool {
         let ws_stream = wait_for_signalk_connection(&self.url).await;
         let (write, read) = ws_stream.split();
         self.write = write;
         self.read = read;
         // The server may have changed: read its hello and `self` again.
-        if !self.check_connect().await {
+        let connected = self.check_connect().await;
+        if !connected {
             crate::diagnostics::record(
                 "WARN",
                 "La vérification SignalK après reconnexion n'a pas abouti",
             );
         }
+        connected
     }
 
     /// Lit le prochain message et met a jour `self.data` si c'est du SignalK delta.
@@ -209,6 +211,7 @@ impl SignalKClient {
             self.paths.true_wind_speed.as_str(),
             self.paths.true_wind_speed_max.as_str(),
             self.paths.true_wind_angle.as_str(),
+            self.paths.depth_below_surface.as_str(),
             self.paths.heading.as_str(),
             self.paths.magnetic_variation.as_str(),
             self.paths.datetime.as_str(),
@@ -338,6 +341,11 @@ fn apply_delta(
                 } else if path == paths.true_wind_angle {
                     if let Some(angle) = val.as_f64().filter(|a| a.is_finite()) {
                         data.true_wind_angle = Some(angle.rem_euclid(std::f64::consts::TAU));
+                        summary.self_changed = true;
+                    }
+                } else if path == paths.depth_below_surface {
+                    if let Some(depth) = val.as_f64().filter(|d| d.is_finite() && *d >= 0.0) {
+                        data.depth_below_surface = Some(depth);
                         summary.self_changed = true;
                     }
                 } else if path == paths.heading {
@@ -521,7 +529,10 @@ pub async fn run(config: SignalKConfig, feed: LiveFeed) {
         format!("Tâche SignalK démarrée, serveur={}", config.url),
     );
     let mut signalk = SignalKClient::connect(config).await;
-    if !signalk.check_connect().await {
+    let connected = signalk.check_connect().await;
+    signalk.data.source_connected = connected;
+    let _ = feed.boat.send(signalk.data);
+    if !connected {
         crate::diagnostics::record("WARN", "La vérification initiale SignalK n'a pas abouti");
     }
 
@@ -557,7 +568,10 @@ pub async fn run(config: SignalKConfig, feed: LiveFeed) {
         }
 
         crate::diagnostics::record("WARN", "Connexion SignalK interrompue, reconnexion");
-        signalk.reconnect().await;
+        signalk.data.source_connected = false;
+        let _ = feed.boat.send(signalk.data);
+        signalk.data.source_connected = signalk.reconnect().await;
+        let _ = feed.boat.send(signalk.data);
     }
 }
 
@@ -776,6 +790,50 @@ mod tests {
         assert_eq!(boat.true_wind_speed, Some(8.5));
         assert_eq!(boat.true_wind_speed_max, Some(12.0));
         assert!((boat.true_wind_angle.unwrap() - (std::f64::consts::TAU - 0.5)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn own_depth_below_surface_is_read_in_metres() {
+        let paths = SignalKPaths::default();
+        let mut boat = BoatState::default();
+        let delta = json!({"context": "vessels.self", "updates": [{"values": [
+            {"path": "environment.depth.belowSurface", "value": 12.5}
+        ]}]});
+
+        let summary = apply_delta(
+            &mut boat,
+            &mut FixGuard::default(),
+            &mut HashMap::new(),
+            &paths,
+            None,
+            &delta,
+            Instant::now(),
+        );
+
+        assert!(summary.self_changed);
+        assert_eq!(boat.depth_below_surface, Some(12.5));
+    }
+
+    #[test]
+    fn invalid_depth_below_surface_is_ignored() {
+        let paths = SignalKPaths::default();
+        let mut boat = BoatState::default();
+        let delta = json!({"context": "vessels.self", "updates": [{"values": [
+            {"path": "environment.depth.belowSurface", "value": -1.0}
+        ]}]});
+
+        let summary = apply_delta(
+            &mut boat,
+            &mut FixGuard::default(),
+            &mut HashMap::new(),
+            &paths,
+            None,
+            &delta,
+            Instant::now(),
+        );
+
+        assert!(!summary.self_changed);
+        assert_eq!(boat.depth_below_surface, None);
     }
 
     #[test]

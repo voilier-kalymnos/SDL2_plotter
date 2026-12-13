@@ -8,6 +8,8 @@
 # Runtime data the application writes. Personal to each installation.
 /default/*.json
 /default/*.gpx
+/default/.setup-complete
+/default/.plotter.toml.package-default
 /settings/
 /export/
 plotter.log

@@ -1,35 +1,6 @@
-[plugins]
-navigation_panel = true
-gps_speed = true
-ais = true
-collision = true
-track = true
-magnetic = true
-streaming = true
-pypilot = true
-
-[pypilot]
-address = "auto"
-
-[diagnostics]
-level = "info"
-
-[paths]
-gpx_directory = "~/gpx"
-
 [input]
-# Sources: "signalk", "nmea0183", "usb", "gpsd", or "nmea2k" (not supported yet).
 source = "signalk"
 
-# To use a USB GPS directly, set source = "usb".
-# Use "/dev/ttyUSB0" or "/dev/ttyACM0" on Linux, and "COM3" on Windows.
-[usb]
-port = "/dev/ttyACM0"
-baud_rate = 4800
-talker = ""
-
-[gpsd]
-address = "127.0.0.1:2947"
 [signalk]
 url = "192.168.3.2"
 
@@ -40,10 +11,29 @@ speed_over_ground = "navigation.speedOverGround"
 true_wind_speed = "environment.wind.speedTrue.Average"
 true_wind_speed_max = "environment.wind.speedTrue.Max"
 true_wind_angle = "environment.wind.angleTrueWater"
+depth_below_surface = "environment.depth.belowSurface"
+heading = "navigation.headingTrue"
+magnetic_variation = "navigation.magneticVariation"
+datetime = "navigation.datetime"
 ais_position = "navigation.position"
 ais_name = "name"
 ais_course_over_ground = "navigation.courseOverGroundTrue"
 ais_speed_over_ground = "navigation.speedOverGround"
+ais_ship_type = "design.aisShipType"
+ais_nav_state = "navigation.state"
+
+[nmea0183]
+transport = "tcp"
+address = "127.0.0.1:10110"
+talker = ""
+
+[usb]
+port = "/dev/ttyACM0"
+baud_rate = 4800
+talker = ""
+
+[gpsd]
+address = "127.0.0.1:2947"
 
 [charts]
 directory = "~/map"
@@ -59,11 +49,12 @@ height = 800
 file = "assets/Montserrat-Regular.ttf"
 window_size = 28
 ui_size = 16
+label_size = 14
 
 [appearance]
-# Sizes and line widths are in pixels.
 boat_size = 6
 boat_circle_radius = 50
+boat_hull_size = 27
 mark_size = 6
 route_point_size = 6
 route_width = 3
@@ -73,23 +64,155 @@ ais_course_length = 28
 ais_course_width = 3
 ais_size = 7
 ais_outline_size = 9
-# Colors use [red, green, blue, alpha], with values from 0 to 255.
-boat_color = [0, 0, 255, 255]
-measure_color = [0, 0, 255, 255]
-route_color = [255, 0, 0, 255]
-track_color = [255, 0, 0, 255]
-waypoint_color = [220, 30, 30, 255]
-coverage_color = [255, 140, 0, 255]
-cog_color = [0, 0, 255, 255]
-ais_color = [255, 140, 0, 255]
-ais_outline_color = [0, 0, 0, 255]
-map_background_color = [250, 250, 250, 255]
-line_color = [0, 0, 255, 255]
-night_overlay_color = [255, 0, 0, 255]
+boat_color = [
+    0,
+    0,
+    255,
+    255,
+]
+boat_no_fix_color = [
+    128,
+    128,
+    128,
+    255,
+]
+measure_color = [
+    0,
+    0,
+    255,
+    255,
+]
+route_color = [
+    255,
+    0,
+    0,
+    255,
+]
+track_color = [
+    255,
+    0,
+    0,
+    255,
+]
+waypoint_color = [
+    220,
+    30,
+    30,
+    255,
+]
+coverage_color = [
+    255,
+    140,
+    0,
+    255,
+]
+cog_color = [
+    0,
+    0,
+    255,
+    255,
+]
+ais_cargo_color = [
+    0,
+    125,
+    0,
+    255,
+]
+ais_tanker_color = [
+    150,
+    0,
+    150,
+    255,
+]
+ais_passenger_color = [
+    0,
+    70,
+    200,
+    255,
+]
+ais_high_speed_color = [
+    185,
+    150,
+    0,
+    255,
+]
+ais_service_color = [
+    0,
+    130,
+    140,
+    255,
+]
+ais_fishing_color = [
+    215,
+    85,
+    0,
+    255,
+]
+ais_leisure_color = [
+    105,
+    45,
+    175,
+    255,
+]
+ais_other_color = [
+    95,
+    95,
+    95,
+    255,
+]
+ais_outline_color = [
+    0,
+    0,
+    0,
+    255,
+]
+map_background_color = [
+    250,
+    250,
+    250,
+    255,
+]
+line_color = [
+    0,
+    0,
+    255,
+    255,
+]
+night_overlay_color = [
+    255,
+    0,
+    0,
+    255,
+]
 
 [rendering]
 tile_cache_size = 512
 prefetch_margin = 2
+
+[plugins]
+navigation_panel = true
+pypilot = true
+gps_speed = true
+ais = true
+collision = true
+track = true
+magnetic = true
+streaming = true
+
+[diagnostics]
+level = "info"
+
+[paths]
+gpx_directory = "~/gpx"
+
+[pypilot]
+address = "auto"
+
+[streaming]
+bind_address = "0.0.0.0"
+port = 8090
+fps = 5
+jpeg_quality = 70
 
 [track]
 checkpoint_interval_seconds = 15
@@ -98,9 +221,3 @@ checkpoint_interval_seconds = 15
 cpa_nm = 0.5
 tcpa_minutes = 15.0
 proximity_nm = 2.0
-
-[streaming]
-bind_address = "0.0.0.0"
-port = 8090
-fps = 5
-jpeg_quality = 70
