@@ -50,15 +50,11 @@ pub struct Topbar<'ttf> {
 
 impl MenuBar {
     /// The menu bar. Layers are chosen in the chart manager and photos
-    /// with the photo button, so the Charts menu holds the manager and the
-    /// lock only.
+    /// with the photo button, so the App menu holds the manager.
     pub fn new(ais_enabled: bool, track_enabled: bool, magnetic_enabled: bool) -> Self {
-        let charts = vec![
-            entry("Chart manager...", AppAction::OpenChartManager),
-            entry("Lock chart", AppAction::ToggleLock),
-        ];
         let app_entries = vec![
-            entry("Configuration...", AppAction::OpenSetup),
+            entry("Chart manager...", AppAction::OpenChartManager),
+            entry("Settings...", AppAction::OpenSetup),
             entry("About", AppAction::About),
             entry("Hide : Ctrl+W", AppAction::MinimizeWindow),
             entry("Exit", AppAction::Quit),
@@ -67,10 +63,6 @@ impl MenuBar {
             Menu {
                 title: "App",
                 entries: app_entries,
-            },
-            Menu {
-                title: "Charts",
-                entries: charts,
             },
             Menu {
                 title: "Route",
@@ -416,8 +408,8 @@ mod tests {
         assert!(bar.menus.iter().all(|menu| menu.title != "Track"));
     }
 
-    // Titles sit at x = index * ITEM_WIDTH; "Route" is the third menu.
-    const ROUTE_X: u32 = 2 * ITEM_WIDTH + 10;
+    // Titles sit at x = index * ITEM_WIDTH; "Route" is the second menu.
+    const ROUTE_X: u32 = ITEM_WIDTH + 10;
 
     #[test]
     fn clicking_a_title_opens_its_menu_and_clicking_again_closes_it() {
@@ -441,19 +433,14 @@ mod tests {
     }
 
     #[test]
-    fn the_charts_menu_is_the_chart_manager_then_the_lock() {
+    fn the_app_menu_contains_the_chart_manager_without_the_lock() {
         let mut bar = bar();
-        bar.event(ITEM_WIDTH + 10, 10);
-        assert_eq!(
-            bar.event(ITEM_WIDTH + 10, HEIGHT + 5),
-            Some(AppAction::OpenChartManager)
-        );
-        bar.event(ITEM_WIDTH + 10, 10);
-        assert_eq!(
-            bar.event(ITEM_WIDTH + 10, HEIGHT + ENTRY_HEIGHT + 5),
+        bar.event(10, 10);
+        assert_eq!(bar.event(10, HEIGHT + 5), Some(AppAction::OpenChartManager));
+        assert_ne!(
+            bar.event(10, HEIGHT + ENTRY_HEIGHT + 5),
             Some(AppAction::ToggleLock)
         );
-        assert_eq!(bar.menus[1].entries.len(), 2);
     }
 
     #[test]

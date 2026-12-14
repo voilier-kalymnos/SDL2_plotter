@@ -126,6 +126,7 @@ pub(super) fn kind_tap(catalogue: &Catalogue, file: &str, waiting: Option<&str>)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Hit {
     Close,
+    ToggleLock,
     PreviousPage,
     NextPage,
     /// Row `index` of the catalogue's files (not of the page).
@@ -192,12 +193,16 @@ impl Layout {
         self.button(0)
     }
 
-    pub fn next_button(&self) -> Rect {
+    pub fn lock_button(&self) -> Rect {
         self.button(1)
     }
 
-    pub fn previous_button(&self) -> Rect {
+    pub fn next_button(&self) -> Rect {
         self.button(2)
+    }
+
+    pub fn previous_button(&self) -> Rect {
+        self.button(3)
     }
 
     /// What is at `(x, y)` with the page starting at row `first` of
@@ -206,6 +211,9 @@ impl Layout {
         let point = (x, y);
         if self.close_button().contains_point(point) {
             return Some(Hit::Close);
+        }
+        if self.lock_button().contains_point(point) {
+            return Some(Hit::ToggleLock);
         }
         if self.next_button().contains_point(point) {
             return Some(Hit::NextPage);
@@ -366,7 +374,7 @@ impl<'ttf> ChartManager<'ttf> {
         self.first = next.clamp(0, last_first as i64) as usize;
     }
 
-    pub fn show(&self, canvas: &mut WindowCanvas, catalogue: &Catalogue) {
+    pub fn show(&self, canvas: &mut WindowCanvas, catalogue: &Catalogue, locked: bool) {
         let (width, height) = (self.layout.width, self.layout.height);
         canvas.set_draw_color(BACKGROUND);
         let _ = canvas.fill_rect(Rect::new(0, 0, width, height));
@@ -418,6 +426,10 @@ impl<'ttf> ChartManager<'ttf> {
         for (rect, label) in [
             (self.layout.previous_button(), "Previous"),
             (self.layout.next_button(), "Next"),
+            (
+                self.layout.lock_button(),
+                if locked { "Unlock chart" } else { "Lock chart" },
+            ),
             (self.layout.close_button(), "Close"),
         ] {
             canvas.set_draw_color(LINE);
@@ -526,6 +538,8 @@ mod tests {
         assert_eq!(l.rows_per_page(), 15);
         let (x, y) = centre(l.close_button());
         assert_eq!(l.hit(x, y, 0, 3), Some(Hit::Close));
+        let (x, y) = centre(l.lock_button());
+        assert_eq!(l.hit(x, y, 0, 3), Some(Hit::ToggleLock));
         let (x, y) = centre(l.next_button());
         assert_eq!(l.hit(x, y, 0, 3), Some(Hit::NextPage));
         let (x, y) = centre(l.previous_button());

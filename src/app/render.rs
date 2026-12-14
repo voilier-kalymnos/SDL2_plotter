@@ -248,8 +248,11 @@ impl Plotter<'_> {
                 .map_err(anyhow::Error::msg)?;
         }
         if self.chart_manager.is_open() {
-            self.chart_manager
-                .show(&mut screen.canvas, &self.session.catalogue);
+            self.chart_manager.show(
+                &mut screen.canvas,
+                &self.session.catalogue,
+                self.session.state.lock.is_some(),
+            );
         }
         if self.about_dialog.is_open() {
             self.about_dialog

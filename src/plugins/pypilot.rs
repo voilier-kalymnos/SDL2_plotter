@@ -7,7 +7,7 @@ use sdl2::render::WindowCanvas;
 use sdl2::ttf::{Font, Sdl2TtfContext};
 use serde_json::Value;
 use std::io::{ErrorKind, Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, RwLock};
 use std::thread::{self, JoinHandle};
@@ -110,7 +110,7 @@ fn run_client(
     while !stop.load(Ordering::Relaxed) {
         if stream.is_none() && retry_at.elapsed() >= Duration::from_secs(1) {
             match connect(&address) {
-                Ok(mut candidate) => {
+                Ok((mut candidate, connected_address)) => {
                     if let Err(error) = send_watch(&mut candidate) {
                         crate::diagnostics::record(
                             "WARN",
@@ -118,6 +118,10 @@ fn run_client(
                         );
                         retry_at = Instant::now();
                     } else {
+                        crate::diagnostics::record(
+                            "INFO",
+                            format!("Connexion pypilot établie: {connected_address}"),
+                        );
                         set_connected(&snapshot, true, None);
                         stream = Some(candidate);
                         retry_at = Instant::now();
@@ -177,7 +181,7 @@ fn run_client(
     }
 }
 
-fn connect(address: &str) -> std::io::Result<TcpStream> {
+fn connect(address: &str) -> std::io::Result<(TcpStream, SocketAddr)> {
     let address = if address == "auto" {
         discover_address()?
     } else {
@@ -190,7 +194,7 @@ fn connect(address: &str) -> std::io::Result<TcpStream> {
     let stream = TcpStream::connect_timeout(&address, Duration::from_secs(1))?;
     stream.set_read_timeout(Some(Duration::from_millis(100)))?;
     stream.set_write_timeout(Some(Duration::from_secs(1)))?;
-    Ok(stream)
+    Ok((stream, address))
 }
 
 fn discover_address() -> std::io::Result<String> {

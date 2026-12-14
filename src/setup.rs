@@ -94,9 +94,23 @@ pub(crate) fn run(
                     (5, Keycode::Left | Keycode::Right) => {
                         draft.plugins.pypilot = !draft.plugins.pypilot
                     }
-                    (5, Keycode::Return | Keycode::KpEnter) => step = 6,
-                    (6, Keycode::Left | Keycode::Right) => restart = !restart,
+                    (5, Keycode::Return | Keycode::KpEnter) => {
+                        value = draft.pypilot.address.clone();
+                        step = 6;
+                        editing = true;
+                        text_input.start();
+                    }
+                    (6, Keycode::Backspace) => {
+                        value.pop();
+                    }
                     (6, Keycode::Return | Keycode::KpEnter) => {
+                        draft.pypilot.address = value.trim().to_owned();
+                        step = 7;
+                        editing = false;
+                        text_input.stop();
+                    }
+                    (7, Keycode::Left | Keycode::Right) => restart = !restart,
+                    (7, Keycode::Return | Keycode::KpEnter) => {
                         draft.validate().map_err(|error| error.to_string())?;
                         *config = draft;
                         return Ok(restart);
@@ -151,6 +165,14 @@ fn draw(
                 TextAlign::Centered,
                 Color::WHITE,
             )?;
+            draw_text(
+                canvas,
+                font,
+                "Choose the device or service that provides GPS position data.",
+                Rect::new(panel_x, 172, PANEL_WIDTH, 28),
+                TextAlign::Centered,
+                Color::RGB(170, 180, 190),
+            )?;
             for (index, label) in ["Signal K", "NMEA 0183", "GPS USB", "GPSD"]
                 .iter()
                 .enumerate()
@@ -162,7 +184,7 @@ fn draw(
                 };
                 let rect = Rect::new(
                     panel_x + 120,
-                    200 + index as i32 * 58,
+                    215 + index as i32 * 58,
                     PANEL_WIDTH - 240,
                     44,
                 );
@@ -171,11 +193,19 @@ fn draw(
                 draw_text(canvas, font, label, rect, TextAlign::Centered, Color::WHITE)?;
             }
         }
-        1 => question(canvas, font, source_prompt(source), value, panel_x)?,
+        1 => question(
+            canvas,
+            font,
+            source_prompt(source),
+            "Enter the address or device path used by the selected source.",
+            value,
+            panel_x,
+        )?,
         2 => choice(
             canvas,
             font,
             "Use fullscreen mode?",
+            "Fullscreen is recommended for a dedicated chart-table display.",
             if config.window.fullscreen {
                 "Yes"
             } else {
@@ -187,6 +217,7 @@ fn draw(
             canvas,
             font,
             "Enable MJPEG streaming?",
+            "This lets a tablet view the chart through the configured stream address.",
             if config.plugins.streaming {
                 "Yes"
             } else {
@@ -198,6 +229,7 @@ fn draw(
             canvas,
             font,
             "Enable AIS and collision alerts?",
+            "AIS shows nearby vessels. Collision alerts warn about close approaches.",
             if config.plugins.ais { "Yes" } else { "No" },
             panel_x,
         )?,
@@ -205,10 +237,19 @@ fn draw(
             canvas,
             font,
             "Enable pypilot?",
+            "Enable this to connect to the pypilot autopilot service.",
             if config.plugins.pypilot { "Yes" } else { "No" },
             panel_x,
         )?,
-        6 => summary(canvas, font, config, restart, panel_x)?,
+        6 => question(
+            canvas,
+            font,
+            "Pypilot TCP address (example: 192.168.3.3:23322)",
+            "Use the pypilot computer IP address and port 23322. Use auto for mDNS discovery.",
+            value,
+            panel_x,
+        )?,
+        7 => summary(canvas, font, config, restart, panel_x)?,
         _ => {}
     }
     Ok(())
@@ -218,6 +259,7 @@ fn question(
     canvas: &mut WindowCanvas,
     font: &sdl2::ttf::Font<'_, 'static>,
     prompt: &str,
+    hint: &str,
     value: &str,
     panel_x: i32,
 ) -> Result<(), String> {
@@ -229,10 +271,20 @@ fn question(
         TextAlign::Centered,
         Color::WHITE,
     )?;
-    let field = Rect::new(panel_x + 40, 250, PANEL_WIDTH - 80, 52);
+    draw_text(
+        canvas,
+        font,
+        hint,
+        Rect::new(panel_x, 205, PANEL_WIDTH, 28),
+        TextAlign::Centered,
+        Color::RGB(170, 180, 190),
+    )?;
+    let field = Rect::new(panel_x + 40, 255, PANEL_WIDTH - 80, 52);
     canvas.set_draw_color(Color::RGB(55, 62, 72));
     canvas.fill_rect(field)?;
-    draw_text(canvas, font, value, field, TextAlign::Left, Color::WHITE)?;
+    if !value.is_empty() {
+        draw_text(canvas, font, value, field, TextAlign::Left, Color::WHITE)?;
+    }
     let text_width = font.size_of(value).map_err(|error| error.to_string())?.0;
     let cursor_x = (field.x + 8 + text_width as i32).min(field.right() - 6);
     canvas.set_draw_color(Color::RGB(100, 210, 240));
@@ -246,6 +298,7 @@ fn choice(
     canvas: &mut WindowCanvas,
     font: &sdl2::ttf::Font<'_, 'static>,
     prompt: &str,
+    hint: &str,
     value: &str,
     panel_x: i32,
 ) -> Result<(), String> {
@@ -260,8 +313,16 @@ fn choice(
     draw_text(
         canvas,
         font,
+        hint,
+        Rect::new(panel_x, 215, PANEL_WIDTH, 28),
+        TextAlign::Centered,
+        Color::RGB(170, 180, 190),
+    )?;
+    draw_text(
+        canvas,
+        font,
         &format!("<  {value}  >"),
-        Rect::new(panel_x, 270, PANEL_WIDTH, 52),
+        Rect::new(panel_x, 285, PANEL_WIDTH, 52),
         TextAlign::Centered,
         Color::RGB(90, 180, 220),
     )
@@ -308,6 +369,11 @@ fn summary(
             }
         ),
         format!(
+            "Stream address: {}:{}",
+            stream_host(&config.streaming.bind_address),
+            config.streaming.port
+        ),
+        format!(
             "AIS and collision alerts: {}",
             if config.plugins.ais { "Yes" } else { "No" }
         ),
@@ -315,13 +381,14 @@ fn summary(
             "pypilot: {}",
             if config.plugins.pypilot { "Yes" } else { "No" }
         ),
+        format!("Pypilot source: {}", config.pypilot.address),
     ];
     for (index, row) in rows.iter().enumerate() {
         draw_text(
             canvas,
             font,
             row,
-            Rect::new(panel_x + 60, 135 + index as i32 * 29, PANEL_WIDTH - 120, 26),
+            Rect::new(panel_x + 60, 125 + index as i32 * 27, PANEL_WIDTH - 120, 24),
             TextAlign::Left,
             Color::RGB(225, 230, 235),
         )?;
@@ -333,7 +400,7 @@ fn summary(
             "Restart application now? <  {}  >",
             if restart { "Yes" } else { "No" }
         ),
-        Rect::new(panel_x, 445, PANEL_WIDTH, 42),
+        Rect::new(panel_x, 455, PANEL_WIDTH, 42),
         TextAlign::Centered,
         Color::RGB(90, 180, 220),
     )
@@ -390,4 +457,19 @@ fn source_prompt(source: usize) -> &'static str {
         2 => "USB serial port (example: /dev/ttyUSB0)",
         _ => "GPSD address (example: 127.0.0.1:2947)",
     }
+}
+
+fn stream_host(bind_address: &str) -> String {
+    let bind_address = bind_address.trim();
+    if !matches!(bind_address, "0.0.0.0" | "::" | "[::]") {
+        return bind_address.to_owned();
+    }
+
+    std::net::UdpSocket::bind("0.0.0.0:0")
+        .and_then(|socket| {
+            socket.connect("8.8.8.8:80")?;
+            socket.local_addr()
+        })
+        .map(|address| address.ip().to_string())
+        .unwrap_or_else(|_| bind_address.to_owned())
 }

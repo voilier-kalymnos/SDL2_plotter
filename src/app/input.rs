@@ -83,6 +83,10 @@ impl Plotter<'_> {
         let rows = self.session.catalogue.files().len();
         let (index, cell) = match hit {
             Hit::Close => return self.close_chart_manager(),
+            Hit::ToggleLock => {
+                self.execute_action(AppAction::ToggleLock);
+                return;
+            }
             Hit::NextPage => return self.chart_manager.page(1, rows),
             Hit::PreviousPage => return self.chart_manager.page(-1, rows),
             Hit::Row(index, cell) => (index, cell),
