@@ -4,10 +4,6 @@ use sdl2::render::{Texture, WindowCanvas};
 
 use super::session::Session;
 
-const SIZE: u32 = 72;
-const GAP: i32 = 10;
-const MARGIN: i32 = 10;
-const STATUS_BAR: i32 = 32;
 const BACKGROUND: Color = Color::RGBA(30, 30, 30, 190);
 const ACTIVE: Color = Color::RGBA(0, 90, 200, 220);
 
@@ -116,12 +112,9 @@ impl Drop for PanelButtonsView {
 }
 
 pub(super) fn area(width: u32, height: u32, kind: Kind) -> Rect {
-    let centre_y = height as i32 - STATUS_BAR - MARGIN - super::centre_button::SIZE as i32;
-    let photo_y = centre_y - GAP - super::photo_button::SIZE as i32;
-    let navigation_y = photo_y - GAP - SIZE as i32;
-    let y = match kind {
-        Kind::Navigation => navigation_y,
-        Kind::Pypilot => navigation_y - GAP - SIZE as i32,
+    let button = match kind {
+        Kind::Navigation => super::bottom_controls::Button::Navigation,
+        Kind::Pypilot => super::bottom_controls::Button::Pypilot,
     };
-    Rect::new(width as i32 - MARGIN - SIZE as i32, y, SIZE, SIZE)
+    super::bottom_controls::area(width, height, button)
 }

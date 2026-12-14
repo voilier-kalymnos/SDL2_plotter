@@ -15,22 +15,16 @@ use super::session::PhotoButton;
 use crate::catalogue::Role;
 use crate::config::FontConfig;
 
-/// The button is a square this many pixels wide.
-pub(super) const SIZE: u32 = 72;
-/// The status bar's height.
-const STATUS_BAR: i32 = 32;
-const MARGIN: i32 = 10;
 const BORDER: u32 = 2;
 const EMPTY: Color = Color::RGB(60, 60, 60);
 const LABEL_BACKING: Color = Color::RGBA(0, 0, 0, 170);
 
 /// Where the button sits on a screen of the given size.
 pub(super) fn area(screen_width: u32, screen_height: u32) -> Rect {
-    Rect::new(
-        screen_width as i32 - MARGIN - SIZE as i32,
-        screen_height as i32 - STATUS_BAR - MARGIN - SIZE as i32 - SIZE as i32 - MARGIN,
-        SIZE,
-        SIZE,
+    super::bottom_controls::area(
+        screen_width,
+        screen_height,
+        super::bottom_controls::Button::Photo,
     )
 }
 

@@ -173,15 +173,6 @@ impl Plotter<'_> {
                     .map_err(anyhow::Error::msg)?;
             }
         }
-        // A failed readback (a lost Direct3D device, for one) costs the
-        // stream this frame, never the chart.
-        if let Some(streamer) = &self.streamer {
-            self.capture_errors.report(
-                streamer.capture(&screen.canvas),
-                "WARN",
-                "Capture du flux impossible, image sautée",
-            );
-        }
         if let Some(button) = self.session.photo_button() {
             let (centre, zoom) = self.session.view_centre_and_zoom();
             let thumbnail = button.preview.as_ref().and_then(|preview| {
@@ -190,24 +181,32 @@ impl Plotter<'_> {
                     &preview.levels,
                     centre,
                     zoom,
-                    super::photo_button::SIZE,
+                    super::bottom_controls::SIZE,
                 )
             });
-            self.photo_button
-                .show(&mut screen.canvas, &button, thumbnail.as_ref());
+            self.bottom_controls
+                .show(&mut screen.canvas, &self.session, thumbnail.as_ref())
+                .map_err(anyhow::Error::msg)?;
             screen
-                .night_rect(self.photo_button.area(), NIGHT_OPACITY)
+                .night_rect(self.bottom_controls.photo_area(), NIGHT_OPACITY)
+                .map_err(anyhow::Error::msg)?;
+        } else {
+            self.bottom_controls
+                .show(&mut screen.canvas, &self.session, None)
                 .map_err(anyhow::Error::msg)?;
         }
-        self.centre_button
-            .show(&mut screen.canvas, self.session.centre_button())
-            .map_err(anyhow::Error::msg)?;
-        self.panel_buttons
-            .show(&mut screen.canvas, &self.session)
-            .map_err(anyhow::Error::msg)?;
         screen
-            .night_rect(self.centre_button.area(), NIGHT_OPACITY)
+            .night_rect(self.bottom_controls.centre_area(), NIGHT_OPACITY)
             .map_err(anyhow::Error::msg)?;
+        // Capture after the controls so remote viewers can use them. Menus
+        // and dialogs are still drawn later and stay out of the stream.
+        if let Some(streamer) = &self.streamer {
+            self.capture_errors.report(
+                streamer.capture(&screen.canvas),
+                "WARN",
+                "Capture du flux impossible, image sautée",
+            );
+        }
         if let Some(target) = self.session.selected_ais_target() {
             let boat = &self.session.boat;
             let own = boat.fixed_at.map(|_| boat.position());

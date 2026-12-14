@@ -9,12 +9,12 @@ use sdl2::keyboard::Mod;
 use sdl2::rect::Point;
 use std::time::{Duration, Instant};
 
+use super::bottom_controls::Button;
 use super::chart_manager::{kind_tap, Cell, ChartEdit, Hit, KindTap};
 use super::confirm_dialog::ConfirmAction;
 use super::export_dialog::ExportDialogResult;
 use super::gesture::Gesture;
 use super::import_dialog::ImportDialogResult;
-use super::panel_buttons;
 use super::tools::{ClickRequest, Target};
 use super::{AppAction, Mouse, Plotter};
 use crate::screen::Screen;
@@ -480,37 +480,24 @@ impl Plotter<'_> {
         } else if self.topbar.is_open() {
             self.topbar.close();
             self.dirty = true;
-        } else if self
-            .centre_button
-            .area()
-            .contains_point((x as i32, y as i32))
-        {
-            // The button takes the tap even while greyed (no fix yet).
-            if self.session.centre_button().enabled {
-                self.execute_action(AppAction::CentreOnBoat);
-            }
-        } else if self
-            .photo_button
-            .area()
-            .contains_point((x as i32, y as i32))
-            && self.session.photo_button().is_some()
-        {
-            self.execute_action(AppAction::NextPhoto);
-        } else if self
-            .panel_buttons
-            .area(panel_buttons::Kind::Navigation)
-            .contains_point((x as i32, y as i32))
-        {
-            self.execute_action(AppAction::ToggleNavigationPanel);
-        } else if self
-            .panel_buttons
-            .area(panel_buttons::Kind::Pypilot)
-            .contains_point((x as i32, y as i32))
-        {
-            self.execute_action(AppAction::TogglePypilotPanel);
         } else {
-            self.gestures
-                .press(Point::new(x as i32, y as i32), Instant::now());
+            match self
+                .bottom_controls
+                .hit_test(x, y, self.session.photo_button().is_some())
+            {
+                Some(Button::Centre) => {
+                    // The button takes the tap even while greyed (no fix yet).
+                    if self.session.centre_button().enabled {
+                        self.execute_action(AppAction::CentreOnBoat);
+                    }
+                }
+                Some(Button::Photo) => self.execute_action(AppAction::NextPhoto),
+                Some(Button::Navigation) => self.execute_action(AppAction::ToggleNavigationPanel),
+                Some(Button::Pypilot) => self.execute_action(AppAction::TogglePypilotPanel),
+                None => self
+                    .gestures
+                    .press(Point::new(x as i32, y as i32), Instant::now()),
+            }
         }
     }
 
@@ -556,6 +543,15 @@ impl Plotter<'_> {
             self.dirty = true;
         }
         if self.topbar.mouse(x, y) {
+            self.mouse = Mouse::Arrow;
+            return Ok(());
+        }
+        if self.grab.is_none()
+            && self
+                .bottom_controls
+                .hit_test(x, y, self.session.photo_button().is_some())
+                .is_some()
+        {
             self.mouse = Mouse::Arrow;
             return Ok(());
         }

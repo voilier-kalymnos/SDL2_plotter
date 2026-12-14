@@ -16,6 +16,8 @@ const METRIC_HEIGHT: u32 = 64;
 const METRIC_LABEL_HEIGHT: u32 = 20;
 const METRIC_VALUE_TOP: i32 = 24;
 const VALUE_FONT_SCALE: u16 = 3;
+const BOLD_FONT_FILE: &str = "assets/Montserrat-Bold.ttf";
+const VALUE_COLOR: Color = Color::RGB(255, 215, 0);
 const ROSE_TOP_GAP: u32 = 12;
 const ROSE_DIAMETER_RATIO: f32 = 0.8;
 const ROSE_INNER_RADIUS_RATIO: f32 = 0.85;
@@ -37,8 +39,10 @@ impl<'ttf> NavigationPanel<'ttf> {
     ) -> Result<Self, String> {
         let mut panel = Self {
             font: ttf_context.load_font(&fonts.file, fonts.ui_size)?,
-            value_font: ttf_context
-                .load_font(&fonts.file, fonts.ui_size.saturating_mul(VALUE_FONT_SCALE))?,
+            value_font: ttf_context.load_font(
+                BOLD_FONT_FILE,
+                fonts.ui_size.saturating_mul(VALUE_FONT_SCALE),
+            )?,
             rose_texture: None,
             rose_width: 0,
             source_name: source_label(source).to_string(),
@@ -141,7 +145,28 @@ impl<'ttf> NavigationPanel<'ttf> {
             ),
             TextAlign::Right,
         )?;
-        let rose_top = metric_top + METRIC_HEIGHT + ROSE_TOP_GAP;
+        let depth_top = metric_top + METRIC_HEIGHT;
+        draw_metric(
+            canvas,
+            &self.font,
+            &self.value_font,
+            "DEPTH",
+            &format_depth(boat.depth_below_surface),
+            Rect::new(
+                12,
+                depth_top as i32,
+                width.saturating_sub(24),
+                METRIC_HEIGHT,
+            ),
+            TextAlign::Centered,
+        )?;
+        let depth_separator_y = depth_top + METRIC_HEIGHT + 2;
+        canvas.set_draw_color(Color::RGB(100, 110, 125));
+        canvas.draw_line(
+            Point::new(12, depth_separator_y as i32),
+            Point::new(width.saturating_sub(12) as i32, depth_separator_y as i32),
+        )?;
+        let rose_top = depth_top + METRIC_HEIGHT + ROSE_TOP_GAP;
         self.rebuild_rose(canvas, width)?;
         if let Some(texture) = &self.rose_texture {
             canvas.copy(
@@ -181,33 +206,12 @@ impl<'ttf> NavigationPanel<'ttf> {
             Point::new(12, wind_separator_y as i32),
             Point::new(width.saturating_sub(12) as i32, wind_separator_y as i32),
         )?;
-        let depth_top = wind_separator_y + 7;
-        draw_metric(
-            canvas,
-            &self.font,
-            &self.value_font,
-            "DEPTH",
-            &format_depth(boat.depth_below_surface),
-            Rect::new(
-                12,
-                depth_top as i32,
-                width.saturating_sub(24),
-                METRIC_HEIGHT,
-            ),
-            TextAlign::Left,
-        )?;
-        let separator_y = depth_top + METRIC_HEIGHT + 2;
-        canvas.set_draw_color(Color::RGB(100, 110, 125));
-        canvas.draw_line(
-            Point::new(12, separator_y as i32),
-            Point::new(width.saturating_sub(12) as i32, separator_y as i32),
-        )?;
         draw_route_summary(
             canvas,
             &self.font,
             &self.value_font,
             route_message,
-            separator_y + 10,
+            wind_separator_y + 10,
             width,
         )?;
         Ok(())
@@ -290,7 +294,7 @@ fn draw_metric(
             area.height().saturating_sub(METRIC_VALUE_TOP as u32),
         ),
         align,
-        Color::WHITE,
+        VALUE_COLOR,
     )
 }
 
@@ -326,7 +330,7 @@ fn draw_route_summary(
                 line,
                 Rect::new(12, (top + 22) as i32, width.saturating_sub(24), 44),
                 TextAlign::Left,
-                Color::WHITE,
+                VALUE_COLOR,
             )?;
             continue;
         }
@@ -350,7 +354,7 @@ fn draw_route_summary(
             value,
             Rect::new(12, (row_top + 22) as i32, width.saturating_sub(24), 44),
             TextAlign::Left,
-            Color::WHITE,
+            VALUE_COLOR,
         )?;
     }
     Ok(())

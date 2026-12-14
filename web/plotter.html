@@ -16,6 +16,7 @@
     const socket = new WebSocket(`ws://${location.host}/control`);
     let previous = null;
     let pinchDistance = null;
+    let touchOnButton = false;
 
     function send(command) {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(command));
@@ -23,16 +24,104 @@
     function distance(a, b) {
       return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     }
+    function imagePoint(touch) {
+      const rect = chart.getBoundingClientRect();
+      const width = chart.naturalWidth;
+      const height = chart.naturalHeight;
+      if (!width || !height) return null;
+      const scale = Math.min(rect.width / width, rect.height / height);
+      const drawnWidth = width * scale;
+      const drawnHeight = height * scale;
+      const x = (touch.clientX - rect.left - (rect.width - drawnWidth) / 2) / scale;
+      const y = (touch.clientY - rect.top - (rect.height - drawnHeight) / 2) / scale;
+      if (x < 0 || y < 0 || x >= width || y >= height) return null;
+      return { x, y, width, height };
+    }
+    function buttonAt(point) {
+      if (!point) return null;
+      const size = 72;
+      const gap = 10;
+      const margin = 10;
+      const statusBar = 32;
+      const x = point.width - margin - size;
+      const centreY = point.height - statusBar - margin - size;
+      const photoY = centreY - gap - size;
+      const navigationY = photoY - gap - size;
+      const buttons = [
+        ["centre", centreY],
+        ["photo", photoY],
+        ["navigation", navigationY],
+        ["pypilot", navigationY - gap - size]
+      ];
+      return buttons.find(([_, y]) =>
+        point.x >= x && point.x < x + size && point.y >= y && point.y < y + size
+      )?.[0] || null;
+    }
+    function pypilotCommandAt(point) {
+      if (!point || point.x >= point.width * 0.20 || point.y < 32) return null;
+      const panelWidth = Math.floor(point.width * 0.20);
+      const gap = 6;
+      const buttonHeight = 80;
+      const half = Math.floor((panelWidth - 3 * gap) / 2);
+      const firstY = 32 + 42 + 78;
+      const gridCommand = (startY, commands) => {
+        for (let index = 0; index < commands.length; index += 1) {
+          const row = Math.floor(index / 2);
+          const column = index % 2;
+          const x = gap + column * (half + gap);
+          const y = startY + row * (buttonHeight + gap);
+          if (point.x >= x && point.x < x + half &&
+              point.y >= y && point.y < y + buttonHeight) {
+            return commands[index];
+          }
+        }
+        return null;
+      };
+      const heading = gridCommand(firstY, [
+        "heading_minus_10", "heading_plus_10",
+        "heading_minus_1", "heading_plus_1"
+      ]);
+      if (heading) return heading;
+      const modeY = firstY + 2 * (buttonHeight + gap) + gap;
+      const mode = gridCommand(modeY, ["compass", "nav", "wind", "true_wind", "gps"]);
+      if (mode) return mode;
+      const standbyY = modeY + 3 * (buttonHeight + gap);
+      if (point.x >= gap && point.x < panelWidth - gap &&
+          point.y >= standbyY && point.y < standbyY + buttonHeight) {
+        return "standby";
+      }
+      return null;
+    }
     chart.addEventListener("touchstart", event => {
       event.preventDefault();
-      if (event.touches.length === 1) previous = event.touches[0];
+      if (event.touches.length === 1) {
+        const point = imagePoint(event.touches[0]);
+        const button = buttonAt(point);
+        if (button) {
+          send({ action: "button", button });
+          touchOnButton = true;
+          previous = null;
+        } else {
+          const pypilotCommand = pypilotCommandAt(point);
+          if (pypilotCommand) {
+            send({ action: "pypilot", command: pypilotCommand });
+            touchOnButton = true;
+            previous = null;
+          } else {
+            touchOnButton = false;
+            previous = event.touches[0];
+          }
+        }
+      }
       if (event.touches.length === 2) {
+        touchOnButton = false;
         previous = null;
         pinchDistance = distance(event.touches[0], event.touches[1]);
       }
     }, { passive: false });
     chart.addEventListener("touchmove", event => {
       event.preventDefault();
+      if (touchOnButton) return;
       if (event.touches.length === 1 && previous) {
         const touch = event.touches[0];
         send({ action: "pan", dx: Math.round(touch.clientX - previous.clientX),
@@ -50,8 +139,9 @@
       if (event.touches.length === 0) {
         previous = null;
         pinchDistance = null;
+        touchOnButton = false;
       } else if (event.touches.length === 1) {
-        previous = event.touches[0];
+        previous = touchOnButton ? null : event.touches[0];
         pinchDistance = null;
       }
     });

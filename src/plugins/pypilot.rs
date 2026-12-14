@@ -17,8 +17,13 @@ const PANEL_WIDTH_RATIO: f32 = 0.20;
 const TOPBAR_HEIGHT: u32 = crate::topbar::HEIGHT;
 const BOTTOMBAR_HEIGHT: u32 = 32;
 const TITLE_HEIGHT: u32 = 42;
-const BUTTON_HEIGHT: u32 = 40;
+const BUTTON_HEIGHT: u32 = 80;
 const GAP: i32 = 6;
+const BOLD_FONT_FILE: &str = "assets/Montserrat-Bold.ttf";
+const VALUE_COLOR: Color = Color::RGB(255, 215, 0);
+const HEADING_VALUE_TOP: u32 = 36;
+const HEADING_VALUE_HEIGHT: u32 = 80;
+const CONTROLS_TOP: u32 = HEADING_VALUE_TOP + HEADING_VALUE_HEIGHT + 10;
 
 const MODE_COMPASS: &str = "compass";
 const MODE_GPS: &str = "gps";
@@ -288,6 +293,7 @@ fn apply_message(line: &str, snapshot: &Arc<RwLock<Snapshot>>) {
 
 pub(crate) struct Panel<'ttf> {
     font: Font<'ttf, 'static>,
+    button_font: Font<'ttf, 'static>,
     value_font: Font<'ttf, 'static>,
 }
 
@@ -296,11 +302,12 @@ impl<'ttf> Panel<'ttf> {
         ttf_context: &'ttf Sdl2TtfContext,
         fonts: &FontConfig,
     ) -> Result<Self, String> {
-        let panel_size = fonts.ui_size.saturating_add(2);
-        let value_size = fonts.ui_size.saturating_mul(5) / 2;
+        let panel_size = fonts.ui_size.saturating_add(8);
+        let value_size = fonts.ui_size.saturating_mul(4);
         Ok(Self {
             font: ttf_context.load_font(&fonts.file, panel_size)?,
-            value_font: ttf_context.load_font(&fonts.file, value_size)?,
+            button_font: ttf_context.load_font(BOLD_FONT_FILE, panel_size)?,
+            value_font: ttf_context.load_font(BOLD_FONT_FILE, value_size)?,
         })
     }
 
@@ -361,17 +368,17 @@ impl<'ttf> Panel<'ttf> {
             &format_heading(state.heading_command.or(state.heading)),
             Rect::new(
                 12,
-                (top + TITLE_HEIGHT + 28) as i32,
+                (top + TITLE_HEIGHT + HEADING_VALUE_TOP) as i32,
                 width.saturating_sub(24),
-                46,
+                HEADING_VALUE_HEIGHT,
             ),
             TextAlign::Centered,
-            Color::WHITE,
+            VALUE_COLOR,
         )?;
         for (rect, label, delta) in heading_buttons(width, top) {
             draw_button(
                 canvas,
-                &self.font,
+                &self.button_font,
                 rect,
                 label,
                 state.enabled,
@@ -380,10 +387,17 @@ impl<'ttf> Panel<'ttf> {
         }
         for (rect, label, mode) in mode_buttons(width, top) {
             let active = state.enabled && state.mode.as_deref() == Some(mode);
-            draw_button(canvas, &self.font, rect, label, active, true)?;
+            draw_button(canvas, &self.button_font, rect, label, active, true)?;
         }
         let standby = standby_button(width, top);
-        draw_button(canvas, &self.font, standby, "STANDBY", !state.enabled, true)?;
+        draw_button(
+            canvas,
+            &self.button_font,
+            standby,
+            "STANDBY",
+            !state.enabled,
+            true,
+        )?;
         if let Some(error) = &state.error {
             draw_text(
                 canvas,
@@ -423,7 +437,7 @@ fn panel_width(screen_width: u32) -> u32 {
 }
 
 fn heading_buttons(width: u32, top: u32) -> Vec<(Rect, &'static str, Option<i32>)> {
-    let y = top + TITLE_HEIGHT + 78;
+    let y = top + TITLE_HEIGHT + CONTROLS_TOP;
     let half = (width.saturating_sub(3 * GAP as u32)) / 2;
     [-10, 10, -1, 1]
         .into_iter()
@@ -452,7 +466,7 @@ fn heading_buttons(width: u32, top: u32) -> Vec<(Rect, &'static str, Option<i32>
 }
 
 fn mode_buttons(width: u32, top: u32) -> Vec<(Rect, &'static str, &'static str)> {
-    let y = top + TITLE_HEIGHT + 78 + 2 * (BUTTON_HEIGHT + GAP as u32) + GAP as u32;
+    let y = top + TITLE_HEIGHT + CONTROLS_TOP + 2 * (BUTTON_HEIGHT + GAP as u32) + GAP as u32;
     let half = (width.saturating_sub(3 * GAP as u32)) / 2;
     [
         ("Compass", MODE_COMPASS),
@@ -483,7 +497,7 @@ fn mode_buttons(width: u32, top: u32) -> Vec<(Rect, &'static str, &'static str)>
 fn standby_button(width: u32, top: u32) -> Rect {
     let y = top
         + TITLE_HEIGHT
-        + 78
+        + CONTROLS_TOP
         + 2 * (BUTTON_HEIGHT + GAP as u32)
         + GAP as u32
         + 3 * (BUTTON_HEIGHT + GAP as u32);

@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 mod about_dialog;
 mod actions;
 mod ais_info;
+mod bottom_controls;
 mod centre_button;
 mod chart_manager;
 mod confirm_dialog;
@@ -95,11 +96,7 @@ pub(crate) struct Plotter<'ttf> {
     pypilot_panel: Option<PypilotPanel<'ttf>>,
     pypilot_client: Option<PypilotClient>,
     chart_manager: chart_manager::ChartManager<'ttf>,
-    /// The photo button and the thumbnails it shows.
-    photo_button: photo_button::PhotoButtonView<'ttf>,
-    /// The button that centres the chart on the boat.
-    centre_button: centre_button::CentreButtonView,
-    panel_buttons: panel_buttons::PanelButtonsView,
+    bottom_controls: bottom_controls::BottomControlsView<'ttf>,
     /// The details window of the AIS target tapped.
     ais_info: ais_info::AisInfoView<'ttf>,
     thumbnails: mbtiles_renderer::Thumbnails,
@@ -311,8 +308,8 @@ impl<'ttf> Plotter<'ttf> {
         let chart_manager =
             chart_manager::ChartManager::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
-        let photo_button =
-            photo_button::PhotoButtonView::new(ttf_context, width, height, &config.fonts)
+        let bottom_controls =
+            bottom_controls::BottomControlsView::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
         let ais_info = ais_info::AisInfoView::new(ttf_context, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
@@ -373,9 +370,7 @@ impl<'ttf> Plotter<'ttf> {
             pypilot_panel,
             pypilot_client,
             chart_manager,
-            photo_button,
-            centre_button: centre_button::CentreButtonView::new(width, height),
-            panel_buttons: panel_buttons::PanelButtonsView::new(width, height),
+            bottom_controls,
             ais_info,
             thumbnails: mbtiles_renderer::Thumbnails::new(),
             text_input,
@@ -451,9 +446,7 @@ impl<'ttf> Plotter<'ttf> {
         self.export_dialog.resize(width, height);
         self.import_dialog.resize(width, height);
         self.chart_manager.resize(width, height);
-        self.photo_button.resize(width, height);
-        self.centre_button.resize(width, height);
-        self.panel_buttons.resize(width, height);
+        self.bottom_controls.resize(width, height);
         self.ais_info.resize(height);
         self.dirty = true;
         crate::diagnostics::record("INFO", format!("Fenêtre redimensionnée: {width}x{height}"));
@@ -497,25 +490,44 @@ impl<'ttf> Plotter<'ttf> {
         // Input converts clicks with the geometry the renderer holds;
         // make sure it reflects the current state, not the last frame.
         self.session.sync_view();
-        let remote_actions = self
+        let remote_commands = self
             .streamer
             .as_mut()
-            .map(|streamer| {
-                streamer
-                    .drain_commands()
-                    .into_iter()
-                    .map(|command| match command {
-                        crate::plugins::stream::RemoteCommand::Pan(dx, dy) => {
-                            AppAction::Pan(dx, dy)
-                        }
-                        crate::plugins::stream::RemoteCommand::ZoomIn => AppAction::ZoomIn,
-                        crate::plugins::stream::RemoteCommand::ZoomOut => AppAction::ZoomOut,
-                    })
-                    .collect::<Vec<_>>()
-            })
+            .map(|streamer| streamer.drain_commands())
             .unwrap_or_default();
-        for action in remote_actions {
-            self.execute_action(action);
+        for command in remote_commands {
+            match command {
+                crate::plugins::stream::RemoteCommand::Pan(dx, dy) => {
+                    self.execute_action(AppAction::Pan(dx, dy))
+                }
+                crate::plugins::stream::RemoteCommand::ZoomIn => {
+                    self.execute_action(AppAction::ZoomIn)
+                }
+                crate::plugins::stream::RemoteCommand::ZoomOut => {
+                    self.execute_action(AppAction::ZoomOut)
+                }
+                crate::plugins::stream::RemoteCommand::Button(button) => {
+                    let action = match button {
+                        crate::plugins::stream::RemoteButton::Photo => AppAction::NextPhoto,
+                        crate::plugins::stream::RemoteButton::Centre => AppAction::CentreOnBoat,
+                        crate::plugins::stream::RemoteButton::Navigation => {
+                            AppAction::ToggleNavigationPanel
+                        }
+                        crate::plugins::stream::RemoteButton::Pypilot => {
+                            AppAction::TogglePypilotPanel
+                        }
+                    };
+                    self.execute_action(action);
+                }
+                crate::plugins::stream::RemoteCommand::Pypilot(command) => {
+                    if self.session.state.pypilot_panel {
+                        if let Some(client) = &self.pypilot_client {
+                            client.send(command);
+                            self.dirty = true;
+                        }
+                    }
+                }
+            }
         }
         for event in event_pump.poll_iter() {
             stats.event_count += 1;

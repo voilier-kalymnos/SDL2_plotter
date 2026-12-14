@@ -10,11 +10,8 @@ use sdl2::render::{BlendMode, WindowCanvas};
 
 use super::session::CentreButton;
 
-/// The button is a square this many pixels wide, as the photo button.
-pub(super) const SIZE: u32 = 72;
-/// The status bar's height.
-const STATUS_BAR: i32 = 32;
-const MARGIN: i32 = 10;
+/// The button is a square this many pixels wide, as the other controls.
+pub(super) const SIZE: u32 = super::bottom_controls::SIZE;
 const BACKGROUND: Color = Color::RGBA(30, 30, 30, 190);
 const CENTRED: Color = Color::RGBA(0, 90, 200, 220);
 const SYMBOL: Color = Color::RGB(255, 255, 255);
@@ -22,11 +19,10 @@ const DISABLED: Color = Color::RGB(110, 110, 110);
 
 /// Where the button sits on a screen of the given size.
 pub(super) fn area(screen_width: u32, screen_height: u32) -> Rect {
-    Rect::new(
-        screen_width as i32 - MARGIN - SIZE as i32,
-        screen_height as i32 - STATUS_BAR - MARGIN - SIZE as i32,
-        SIZE,
-        SIZE,
+    super::bottom_controls::area(
+        screen_width,
+        screen_height,
+        super::bottom_controls::Button::Centre,
     )
 }
 

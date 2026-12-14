@@ -1,14 +1,16 @@
 use crate::config::StreamingConfig;
+use crate::plugins::pypilot::Command as PypilotCommand;
 use image::codecs::jpeg::JpegEncoder;
 use sdl2::pixels::PixelFormatEnum;
 use sdl2::render::WindowCanvas;
 use serde::Deserialize;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
-use tokio_tungstenite::tungstenite::{accept, Message};
+use tokio_tungstenite::tungstenite::{accept, Error as WsError, Message};
 
 const MAX_REMOTE_PAN: i32 = 1_000;
 
@@ -17,6 +19,16 @@ pub(crate) enum RemoteCommand {
     Pan(i32, i32),
     ZoomIn,
     ZoomOut,
+    Button(RemoteButton),
+    Pypilot(PypilotCommand),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RemoteButton {
+    Photo,
+    Centre,
+    Navigation,
+    Pypilot,
 }
 
 #[derive(Debug, Deserialize)]
@@ -25,6 +37,8 @@ struct WireCommand {
     dx: Option<i32>,
     dy: Option<i32>,
     delta: Option<i32>,
+    button: Option<String>,
+    command: Option<String>,
 }
 
 fn parse_command(text: &str) -> Result<RemoteCommand, String> {
@@ -43,6 +57,32 @@ fn parse_command(text: &str) -> Result<RemoteCommand, String> {
             Some(1) => Ok(RemoteCommand::ZoomIn),
             Some(-1) => Ok(RemoteCommand::ZoomOut),
             _ => Err("delta de zoom invalide".to_string()),
+        },
+        "button" => match command.button.as_deref() {
+            Some("photo") => Ok(RemoteCommand::Button(RemoteButton::Photo)),
+            Some("centre") => Ok(RemoteCommand::Button(RemoteButton::Centre)),
+            Some("navigation") => Ok(RemoteCommand::Button(RemoteButton::Navigation)),
+            Some("pypilot") => Ok(RemoteCommand::Button(RemoteButton::Pypilot)),
+            _ => Err("bouton invalide".to_string()),
+        },
+        "pypilot" => match command.command.as_deref() {
+            Some("heading_minus_10") => {
+                Ok(RemoteCommand::Pypilot(PypilotCommand::AdjustHeading(-10)))
+            }
+            Some("heading_plus_10") => {
+                Ok(RemoteCommand::Pypilot(PypilotCommand::AdjustHeading(10)))
+            }
+            Some("heading_minus_1") => {
+                Ok(RemoteCommand::Pypilot(PypilotCommand::AdjustHeading(-1)))
+            }
+            Some("heading_plus_1") => Ok(RemoteCommand::Pypilot(PypilotCommand::AdjustHeading(1))),
+            Some("compass") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("compass"))),
+            Some("nav") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("nav"))),
+            Some("wind") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("wind"))),
+            Some("true_wind") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("true wind"))),
+            Some("gps") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("gps"))),
+            Some("standby") => Ok(RemoteCommand::Pypilot(PypilotCommand::Disengage)),
+            _ => Err("commande pypilot invalide".to_string()),
         },
         _ => Err("action inconnue".to_string()),
     }
@@ -65,8 +105,11 @@ pub struct Streamer {
     /// Hands raw frames to the encoder thread. Capacity one: if the encoder
     /// is still busy with the previous frame, the new one is dropped rather
     /// than queued, so the stream lags by at most one frame.
-    encoder: SyncSender<RawFrame>,
+    encoder: Option<SyncSender<RawFrame>>,
     control: Receiver<RemoteCommand>,
+    stop: Arc<AtomicBool>,
+    server: Option<std::thread::JoinHandle<()>>,
+    encoder_thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Streamer {
@@ -105,14 +148,16 @@ impl Streamer {
 
         let server_frame = Arc::clone(&frame);
         let (control_sender, control) = sync_channel(64);
-        std::thread::spawn(move || {
-            serve(listener, server_frame, control_sender);
+        let stop = Arc::new(AtomicBool::new(false));
+        let server_stop = Arc::clone(&stop);
+        let server = std::thread::spawn(move || {
+            serve(listener, server_frame, control_sender, server_stop);
         });
 
         let (encoder, raw_frames) = sync_channel::<RawFrame>(1);
         let encoder_frame = Arc::clone(&frame);
         let quality = config.jpeg_quality;
-        std::thread::spawn(move || {
+        let encoder_thread = std::thread::spawn(move || {
             for raw in raw_frames {
                 let mut jpeg = Vec::new();
                 match JpegEncoder::new_with_quality(&mut jpeg, quality).encode(
@@ -139,8 +184,11 @@ impl Streamer {
             last_capture: Arc::new(std::sync::Mutex::new(
                 Instant::now().checked_sub(Duration::from_secs(1)).unwrap(),
             )),
-            encoder,
+            encoder: Some(encoder),
             control,
+            stop,
+            server: Some(server),
+            encoder_thread: Some(encoder_thread),
         })
     }
 
@@ -166,7 +214,10 @@ impl Streamer {
     /// Queues RGB24 pixels for encoding. Returns false when the frame was
     /// dropped because the encoder had not finished the previous one.
     pub(crate) fn submit(&self, pixels: Vec<u8>, width: u32, height: u32) -> bool {
-        match self.encoder.try_send(RawFrame {
+        let Some(encoder) = &self.encoder else {
+            return false;
+        };
+        match encoder.try_send(RawFrame {
             pixels,
             width,
             height,
@@ -181,6 +232,19 @@ impl Streamer {
     }
 }
 
+impl Drop for Streamer {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        self.encoder.take();
+        if let Some(thread) = self.encoder_thread.take() {
+            let _ = thread.join();
+        }
+        if let Some(thread) = self.server.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
 fn listen(address: &str) -> std::io::Result<TcpListener> {
     let listener = TcpListener::bind(address)?;
     listener.set_nonblocking(true)?;
@@ -191,8 +255,12 @@ fn serve(
     listener: TcpListener,
     frame: Arc<RwLock<Option<Vec<u8>>>>,
     control: SyncSender<RemoteCommand>,
+    stop: Arc<AtomicBool>,
 ) {
     loop {
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
         match listener.accept() {
             Ok((stream, _)) => {
                 // The listener is non-blocking so this loop can poll it. On
@@ -209,8 +277,9 @@ fn serve(
                 }
                 let frame = Arc::clone(&frame);
                 let control = control.clone();
+                let stop = Arc::clone(&stop);
                 std::thread::spawn(move || {
-                    let _ = handle_client(stream, frame, control);
+                    let _ = handle_client(stream, frame, control, stop);
                 });
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
@@ -228,6 +297,7 @@ fn handle_client(
     mut stream: TcpStream,
     frame: Arc<RwLock<Option<Vec<u8>>>>,
     control: SyncSender<RemoteCommand>,
+    stop: Arc<AtomicBool>,
 ) -> anyhow::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     // A viewer that stops reading must not keep this thread blocked forever.
@@ -235,7 +305,7 @@ fn handle_client(
     let mut prefix = [0u8; 64];
     let peeked = stream.peek(&mut prefix)?;
     if String::from_utf8_lossy(&prefix[..peeked]).starts_with("GET /control") {
-        return handle_control(stream, control);
+        return handle_control(stream, control, stop);
     }
     let mut request = [0u8; 4096];
     let size = stream.read(&mut request)?;
@@ -249,7 +319,7 @@ fn handle_client(
               Connection: close\r\n\r\n",
         )?;
 
-        loop {
+        while !stop.load(Ordering::Relaxed) {
             let jpeg = frame.read().ok().and_then(|current| current.clone());
             if let Some(jpeg) = jpeg {
                 if stream
@@ -284,10 +354,16 @@ fn handle_client(
     Ok(())
 }
 
-fn handle_control(stream: TcpStream, control: SyncSender<RemoteCommand>) -> anyhow::Result<()> {
+fn handle_control(
+    stream: TcpStream,
+    control: SyncSender<RemoteCommand>,
+    stop: Arc<AtomicBool>,
+) -> anyhow::Result<()> {
     let mut socket = accept(stream)?;
-    socket.get_mut().set_read_timeout(None)?;
-    loop {
+    socket
+        .get_mut()
+        .set_read_timeout(Some(Duration::from_millis(100)))?;
+    while !stop.load(Ordering::Relaxed) {
         match socket.read() {
             Ok(Message::Text(text)) => match parse_command(text.as_ref()) {
                 Ok(command) => {
@@ -305,7 +381,13 @@ fn handle_control(stream: TcpStream, control: SyncSender<RemoteCommand>) -> anyh
                     );
                 }
             },
-            Ok(Message::Close(_)) | Err(_) => break,
+            Ok(Message::Close(_)) => break,
+            Err(WsError::Io(error))
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) => {}
+            Err(_) => break,
             Ok(_) => {}
         }
     }
@@ -330,6 +412,20 @@ mod tests {
         );
         assert!(parse_command(r#"{"action":"pan","dx":1001,"dy":0}"#).is_err());
         assert!(parse_command(r#"{"action":"zoom","delta":2}"#).is_err());
+        assert_eq!(
+            parse_command(r#"{"action":"button","button":"navigation"}"#),
+            Ok(RemoteCommand::Button(RemoteButton::Navigation))
+        );
+        assert!(parse_command(r#"{"action":"button","button":"unknown"}"#).is_err());
+        assert_eq!(
+            parse_command(r#"{"action":"pypilot","command":"heading_plus_10"}"#),
+            Ok(RemoteCommand::Pypilot(PypilotCommand::AdjustHeading(10)))
+        );
+        assert_eq!(
+            parse_command(r#"{"action":"pypilot","command":"standby"}"#),
+            Ok(RemoteCommand::Pypilot(PypilotCommand::Disengage))
+        );
+        assert!(parse_command(r#"{"action":"pypilot","command":"unknown"}"#).is_err());
         assert!(parse_command(r#"{"action":"unknown"}"#).is_err());
     }
 
@@ -340,7 +436,9 @@ mod tests {
         let address = listener.local_addr().unwrap();
         let frame = Arc::new(RwLock::new(Some(FAKE_JPEG.to_vec())));
         let (control, _receiver) = sync_channel(64);
-        std::thread::spawn(move || serve(listener, frame, control));
+        std::thread::spawn(move || {
+            serve(listener, frame, control, Arc::new(AtomicBool::new(false)))
+        });
         address
     }
 
@@ -426,6 +524,18 @@ mod tests {
     #[test]
     fn a_free_address_starts_the_stream() {
         assert!(Streamer::start_or_disable(true, &config_on(0)).is_some());
+    }
+
+    #[test]
+    fn dropping_the_streamer_releases_its_listening_port() {
+        let taken = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = taken.local_addr().unwrap().port();
+        drop(taken);
+
+        let streamer = Streamer::start(&config_on(port)).unwrap();
+        drop(streamer);
+
+        assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
     }
 
     #[test]
