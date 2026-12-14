@@ -17,6 +17,7 @@ SDL2 Plotter can run in a desktop Linux environment, but the idea is to create a
 ## Features
 
 - Local MBTiles charts
+- Chart manager for selecting chart sources and locking the current chart
 - North Up and Course Up display modes
 - Automatic vessel following
 - Persistent JSON routes and tracks, with explicit GPX export
@@ -24,6 +25,7 @@ SDL2 Plotter can run in a desktop Linux environment, but the idea is to create a
 - Distance and bearing measurements, with rhumb lines for route legs
 - True or magnetic bearings, with variation from the GPS or the World Magnetic Model
 - AIS target display
+- Optional pypilot autopilot panel
 - Animated zoom
 - MJPEG chart streaming over the local network
 - Startup configuration through `plotter.toml`
@@ -95,7 +97,7 @@ sudo apt install build-essential pkg-config libssl-dev dpkg-dev \
   libsdl2-dev libsdl2-ttf-dev libsdl2-gfx-dev \
   libgbm-dev libegl1-mesa-dev
 ./packaging/build-deb.sh
-sudo apt install ./dist/sdl2-plotter_0.1.5_arm64.deb
+sudo apt install ./dist/sdl2-plotter_0.2.0_arm64.deb
 ```
 
 The package installs the application in `/opt/sdl2-plotter` and adds the
@@ -115,9 +117,11 @@ sdl2-plotter
 
 At first launch, `default/plotter.toml` is created with default values. It can then be edited without recompiling the application.
 On the first launch, the application opens a setup wizard for the position source,
-its address, the chart paths, fullscreen mode and MJPEG streaming.
-The same wizard is available from `App > Configuration...`; the application
-restarts after saving these settings.
+its address, the chart paths, fullscreen mode, MJPEG streaming, AIS and
+collision alerts, and the optional pypilot connection.
+The same wizard is available from `App > Settings...`; the application
+restarts after saving these settings. Open `App > Chart manager...` to select
+chart sources. The chart manager can also lock or unlock the current chart.
 When the package is upgraded, an unchanged configuration receives the new defaults.
 If you edited the file, the launcher keeps your settings.
 
@@ -457,7 +461,7 @@ The MJPEG stream can be viewed in a browser on a local computer or tablet:
 ```toml
 [streaming]
 bind_address = "0.0.0.0"
-port = 8080
+port = 8090
 fps = 5
 jpeg_quality = 70
 ```
@@ -465,23 +469,30 @@ jpeg_quality = 70
 With `bind_address = "0.0.0.0"`, the server listens on every network interface. From a tablet, open:
 
 ```text
-http://RPI_ADDRESS:8080/
+http://RPI_ADDRESS:8090/
 ```
 
 The page supports touch control:
 
 - drag with one finger to move the shared chart view;
-- pinch with two fingers to zoom in or out.
+- pinch with two fingers to zoom in or out;
+- tap the on-screen controls to select a photo source, centre the chart on the
+  boat, or open the navigation and pypilot panels;
+- when the pypilot panel is open, adjust the heading by 1 or 10 degrees, select
+  compass, navigation, wind, true-wind or GPS mode, or select standby.
 
 The page and its JavaScript are stored in `web/plotter.html` and embedded in
 the Rust binary at build time. Touch commands use a WebSocket on `/control`;
-they are bounded and applied by the SDL loop through the existing pan and zoom
+they are bounded and applied by the SDL loop through the existing application
 actions. The tablet controls the same view as the Raspberry Pi display.
+
+On Android, [Fully Kiosk Browser](https://www.fully-kiosk.com/) can display
+this page full screen. Set its Start URL to the address above.
 
 The direct MJPEG stream is available at:
 
 ```text
-http://RPI_ADDRESS:8080/stream
+http://RPI_ADDRESS:8090/stream
 ```
 
 `bind_address` must be the real IP address of the machine running the application, or `0.0.0.0` to listen on all interfaces. A network address such as `192.168.3.0` does not identify a host. Use the machine firewall to restrict access.
@@ -511,7 +522,7 @@ Only `default/plotter.toml` is part of the repository. Everything else below is 
 - `src/app/input.rs`: keyboard and mouse input
 - `src/app/render.rs`: chart and overlay assembly
 - `src/mbtiles_renderer.rs`: projection, tiles, zoom and cache
-- `src/signalk.rs`: Signal K connection and decoding
+- `src/plugins/inputs/signalk.rs`: Signal K connection and decoding
 - `src/plugins/inputs/nmea0183.rs`, `src/plugins/inputs/nmea0183/transport.rs`: NMEA 0183 decoding, TCP, UDP and USB serial input
 - `src/feed.rs`: the channels every input source publishes on
 - `src/screen.rs`: SDL2 rendering
