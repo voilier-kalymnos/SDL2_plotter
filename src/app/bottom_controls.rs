@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
 use image::RgbaImage;
+use sdl2::gfx::primitives::DrawRenderer;
+use sdl2::pixels::Color;
 use sdl2::rect::Rect;
 use sdl2::render::WindowCanvas;
 use sdl2::ttf::Sdl2TtfContext;
@@ -23,6 +25,8 @@ pub(super) enum Button {
     Centre,
     Navigation,
     Pypilot,
+    PreviousWaypoint,
+    NextWaypoint,
 }
 
 pub(super) struct BottomControlsView<'ttf> {
@@ -60,6 +64,8 @@ impl<'ttf> BottomControlsView<'ttf> {
     pub(super) fn hit_test(&self, x: u32, y: u32, photo_enabled: bool) -> Option<Button> {
         let point = (x as i32, y as i32);
         [
+            (Button::NextWaypoint, true),
+            (Button::PreviousWaypoint, true),
             (Button::Centre, true),
             (Button::Photo, photo_enabled),
             (Button::Navigation, true),
@@ -91,6 +97,16 @@ impl<'ttf> BottomControlsView<'ttf> {
         }
         self.centre.show(canvas, session.centre_button())?;
         self.panels.show(canvas, session)?;
+        show_waypoint_button(
+            canvas,
+            area(self.width, self.height, Button::PreviousWaypoint),
+            false,
+        )?;
+        show_waypoint_button(
+            canvas,
+            area(self.width, self.height, Button::NextWaypoint),
+            true,
+        )?;
         Ok(())
     }
 }
@@ -99,13 +115,55 @@ pub(super) fn area(width: u32, height: u32, button: Button) -> Rect {
     let centre_y = height as i32 - STATUS_BAR - MARGIN - SIZE as i32;
     let photo_y = centre_y - GAP - SIZE as i32;
     let navigation_y = photo_y - GAP - SIZE as i32;
+    let pypilot_y = navigation_y - GAP - SIZE as i32;
     let y = match button {
         Button::Centre => centre_y,
         Button::Photo => photo_y,
         Button::Navigation => navigation_y,
-        Button::Pypilot => navigation_y - GAP - SIZE as i32,
+        Button::Pypilot => pypilot_y,
+        Button::NextWaypoint => pypilot_y - GAP - SIZE as i32,
+        Button::PreviousWaypoint => pypilot_y - 2 * (GAP + SIZE as i32),
     };
     Rect::new(width as i32 - MARGIN - SIZE as i32, y, SIZE, SIZE)
+}
+
+fn show_waypoint_button(canvas: &mut WindowCanvas, rect: Rect, right: bool) -> Result<(), String> {
+    const BACKGROUND: Color = Color::RGBA(30, 30, 30, 190);
+    const SYMBOL: Color = Color::RGB(255, 255, 255);
+
+    canvas.set_blend_mode(sdl2::render::BlendMode::Blend);
+    canvas.set_draw_color(BACKGROUND);
+    canvas.fill_rect(rect)?;
+    canvas.set_draw_color(SYMBOL);
+    canvas.draw_rect(rect)?;
+
+    let centre = rect.center();
+    let (Ok(x), Ok(y)) = (i16::try_from(centre.x()), i16::try_from(centre.y())) else {
+        return Ok(());
+    };
+    let half = (SIZE / 4) as i16;
+    let tip = if right { x + half } else { x - half };
+    let base = if right { x - half } else { x + half };
+    let wing = (SIZE / 6) as i16;
+    let colour = crate::screen::gfx(SYMBOL);
+    canvas.thick_line(base, y, tip, y, 4, colour)?;
+    canvas.thick_line(
+        tip,
+        y,
+        tip - if right { wing } else { -wing },
+        y - wing,
+        4,
+        colour,
+    )?;
+    canvas.thick_line(
+        tip,
+        y,
+        tip - if right { wing } else { -wing },
+        y + wing,
+        4,
+        colour,
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -119,6 +177,8 @@ mod tests {
             Button::Centre,
             Button::Navigation,
             Button::Pypilot,
+            Button::PreviousWaypoint,
+            Button::NextWaypoint,
         ];
         let areas: Vec<_> = buttons
             .into_iter()
@@ -129,5 +189,19 @@ mod tests {
                 assert!(!current.has_intersection(*other));
             }
         }
+    }
+
+    #[test]
+    fn waypoint_buttons_share_the_top_control_row_on_the_right() {
+        let previous = area(640, 480, Button::PreviousWaypoint);
+        let next = area(640, 480, Button::NextWaypoint);
+        let pypilot = area(640, 480, Button::Pypilot);
+
+        assert_eq!(pypilot.right(), 630);
+        assert_eq!(previous.x(), next.x());
+        assert_eq!(next.x(), pypilot.x());
+        assert_eq!(next.bottom() + 10, pypilot.y());
+        assert_eq!(previous.bottom() + 10, next.y());
+        assert!(!next.has_intersection(pypilot));
     }
 }

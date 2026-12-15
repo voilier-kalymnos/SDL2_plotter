@@ -498,6 +498,8 @@ impl Plotter<'_> {
                 Some(Button::Photo) => self.execute_action(AppAction::NextPhoto),
                 Some(Button::Navigation) => self.execute_action(AppAction::ToggleNavigationPanel),
                 Some(Button::Pypilot) => self.execute_action(AppAction::TogglePypilotPanel),
+                Some(Button::PreviousWaypoint) => self.execute_action(AppAction::PreviousWaypoint),
+                Some(Button::NextWaypoint) => self.execute_action(AppAction::NextWaypoint),
                 None => self
                     .gestures
                     .press(Point::new(x as i32, y as i32), Instant::now()),

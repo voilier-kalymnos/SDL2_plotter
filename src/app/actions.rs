@@ -126,9 +126,24 @@ impl Session {
                 self.confirmation.request(ConfirmAction::ClearRoute);
             }
             AppAction::PreviousWaypoint => {
-                self.state.nav_id = self.state.nav_id.saturating_sub(1);
+                if self.route.get_nb_wp() == 0 || !self.state.goto {
+                    return;
+                }
+                if self.state.nav_id == 0 {
+                    self.state.goto = false;
+                } else {
+                    self.state.nav_id -= 1;
+                }
             }
             AppAction::NextWaypoint => {
+                if self.route.get_nb_wp() == 0 {
+                    return;
+                }
+                if !self.state.goto {
+                    self.state.goto = true;
+                    self.state.nav_id = 0;
+                    return;
+                }
                 let last = self.route.get_nb_wp().saturating_sub(1);
                 self.state.nav_id = self.state.nav_id.saturating_add(1).min(last);
             }
@@ -387,25 +402,31 @@ mod tests {
     }
 
     #[test]
-    fn next_waypoint_stops_at_the_last_point_and_previous_at_the_first() {
+    fn next_starts_navigation_and_previous_at_first_stops_it() {
         let mut fx = session(&[2]);
+        assert!(!fx.session.state.goto);
+        fx.session.execute_action(AppAction::NextWaypoint);
+        assert!(fx.session.state.goto);
+        assert_eq!(fx.session.state.nav_id, 0);
         for _ in 0..5 {
             fx.session.execute_action(AppAction::NextWaypoint);
         }
         assert_eq!(fx.session.state.nav_id, 2, "three points: ids 0..=2");
-        for _ in 0..5 {
+        for _ in 0..2 {
             fx.session.execute_action(AppAction::PreviousWaypoint);
         }
         assert_eq!(fx.session.state.nav_id, 0);
+        assert!(fx.session.state.goto);
+        fx.session.execute_action(AppAction::PreviousWaypoint);
+        assert!(!fx.session.state.goto);
         fx.finish();
     }
 
     #[test]
-    fn toggling_goto_restarts_navigation_at_the_first_waypoint() {
+    fn previous_does_not_start_navigation_when_it_is_inactive() {
         let mut fx = session(&[2]);
-        fx.session.execute_action(AppAction::NextWaypoint);
-        fx.session.execute_action(AppAction::ToggleGoto);
-        assert!(fx.session.state.goto);
+        fx.session.execute_action(AppAction::PreviousWaypoint);
+        assert!(!fx.session.state.goto);
         assert_eq!(fx.session.state.nav_id, 0);
         fx.finish();
     }

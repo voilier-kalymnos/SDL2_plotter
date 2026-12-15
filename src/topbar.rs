@@ -70,7 +70,6 @@ impl MenuBar {
                     entry("Clear", AppAction::ClearRoute),
                     entry("Export GPX", AppAction::ExportRouteGpx),
                     entry("Import GPX", AppAction::ImportRouteGpx),
-                    entry("From Boat : B", AppAction::ToggleGoto),
                     entry("Previous Wp : P", AppAction::PreviousWaypoint),
                     entry("Next Wp : N", AppAction::NextWaypoint),
                     entry("Show", AppAction::ShowRoute),
