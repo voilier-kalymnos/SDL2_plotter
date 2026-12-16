@@ -45,6 +45,7 @@ use tools::Target;
 const LONG_CLICK: Duration = Duration::from_millis(500);
 const MOVE_TOLERANCE: i32 = 5;
 const DIAGNOSTICS_INTERVAL: Duration = Duration::from_secs(10);
+const NMEA_APB_INTERVAL: Duration = Duration::from_secs(1);
 
 fn expand_user_path(path: &str) -> PathBuf {
     let Some(relative) = path.strip_prefix("~/") else {
@@ -95,6 +96,8 @@ pub(crate) struct Plotter<'ttf> {
     navigation_panel: Option<NavigationPanel<'ttf>>,
     pypilot_panel: Option<PypilotPanel<'ttf>>,
     pypilot_client: Option<PypilotClient>,
+    nmea_output: Option<crate::plugins::nmea_output::NmeaOutput>,
+    last_nmea_apb: Option<Instant>,
     chart_manager: chart_manager::ChartManager<'ttf>,
     bottom_controls: bottom_controls::BottomControlsView<'ttf>,
     /// The details window of the AIS target tapped.
@@ -305,6 +308,7 @@ impl<'ttf> Plotter<'ttf> {
             .plugins
             .pypilot
             .then(|| PypilotClient::start(&config.pypilot));
+        let nmea_output = crate::plugins::nmea_output::NmeaOutput::start(&config.nmea_output);
         let chart_manager =
             chart_manager::ChartManager::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
@@ -369,6 +373,8 @@ impl<'ttf> Plotter<'ttf> {
             navigation_panel,
             pypilot_panel,
             pypilot_client,
+            nmea_output,
+            last_nmea_apb: None,
             chart_manager,
             bottom_controls,
             ais_info,
@@ -643,6 +649,8 @@ impl<'ttf> Plotter<'ttf> {
             crate::feed::take_change(&mut self.live.boat, &mut self.boat_closed, "bateau")
         {
             self.session.on_boat(boat, now);
+            self.session.update_pilot_navigation();
+            self.send_nmea_apb(false);
             self.dirty = true;
         }
         if self.session.expire_boat(now) {
@@ -740,8 +748,27 @@ impl<'ttf> Plotter<'ttf> {
             self.import_dialog.open(kind, &self.session.export_dir);
         } else {
             self.session.execute_action(action);
+            self.send_nmea_apb(true);
         }
         self.dirty = true;
+    }
+
+    fn send_nmea_apb(&mut self, force: bool) {
+        let Some(sentence) = self.session.nmea_apb_sentence() else {
+            return;
+        };
+        let now = Instant::now();
+        if !force
+            && self
+                .last_nmea_apb
+                .is_some_and(|last| now.duration_since(last) < NMEA_APB_INTERVAL)
+        {
+            return;
+        }
+        if let Some(output) = &self.nmea_output {
+            output.send(sentence);
+            self.last_nmea_apb = Some(now);
+        }
     }
 
     fn submit_export(&mut self) {

@@ -432,6 +432,32 @@ mod tests {
     }
 
     #[test]
+    fn pilot_heading_follows_the_active_waypoint_and_advances_on_arrival() {
+        let mut fx = session(&[2]);
+        fx.session.state.goto = true;
+        fx.session.boat = valid_boat();
+
+        fx.session.boat.latitude = -1.0;
+        fx.session.update_pilot_navigation();
+        assert_eq!(fx.session.state.nav_id, 0);
+
+        fx.session.boat.latitude = 0.1;
+        fx.session.update_pilot_navigation();
+        assert_eq!(fx.session.state.nav_id, 1);
+        assert_eq!(fx.session.pilot_heading_command(), Some(0.0));
+
+        fx.session.boat.latitude = 1.1;
+        fx.session.update_pilot_navigation();
+        assert_eq!(fx.session.state.nav_id, 2);
+
+        fx.session.boat.latitude = 2.1;
+        fx.session.update_pilot_navigation();
+        assert!(!fx.session.state.goto);
+        assert_eq!(fx.session.pilot_heading_command(), None);
+        fx.finish();
+    }
+
+    #[test]
     fn magnetic_bearings_toggle_and_use_the_variation_in_use() {
         let mut fx = session(&[2]);
         let now = std::time::Instant::now();

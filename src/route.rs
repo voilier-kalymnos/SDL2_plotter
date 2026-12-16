@@ -105,6 +105,26 @@ impl Route {
         Some(id.min(last))
     }
 
+    /// True when the boat has passed the perpendicular to the active
+    /// waypoint on its route segment.
+    pub fn waypoint_passed(&self, id: usize, boat: (f64, f64)) -> bool {
+        let Some(active) = self.active_waypoint(id) else {
+            return false;
+        };
+        let (from, to) = if active == 0 {
+            let Some(next) = self.track.get(1).copied() else {
+                return false;
+            };
+            (self.track[active], next)
+        } else {
+            (self.track[active - 1], self.track[active])
+        };
+        let (_, route_bearing) = gps::leg_nm(from, to);
+        let (_, waypoint_bearing) = gps::leg_nm(boat, self.track[active]);
+        let difference = (waypoint_bearing - route_bearing).rem_euclid(360.0);
+        difference > 90.0 && difference < 270.0
+    }
+
     pub fn save(&self) -> io::Result<()> {
         let records: Vec<GeoPoint> = self.track.iter().copied().map(Into::into).collect();
         self.file.save(&records)

@@ -41,7 +41,7 @@ default = "assets/OSM.mbtiles"
 
 [window]
 title = "SDL2 Plotter"
-fullscreen = true
+fullscreen = false
 width = 1600
 height = 800
 
@@ -207,6 +207,11 @@ gpx_directory = "~/gpx"
 
 [pypilot]
 address = "auto"
+
+[nmea_output]
+enabled = true
+transport = "server"
+address = "0.0.0.0:3200"
 
 [streaming]
 bind_address = "0.0.0.0"

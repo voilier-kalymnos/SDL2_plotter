@@ -20,6 +20,7 @@ pub struct AppConfig {
     pub diagnostics: DiagnosticsConfig,
     pub paths: PathsConfig,
     pub pypilot: PypilotConfig,
+    pub nmea_output: NmeaOutputConfig,
     pub streaming: StreamingConfig,
     pub track: TrackConfig,
     pub collision: CollisionConfig,
@@ -261,6 +262,25 @@ pub struct PypilotConfig {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
+pub struct NmeaOutputConfig {
+    /// Enable the NMEA 0183 APB TCP output.
+    pub enabled: bool,
+    /// Connect to the address, or listen for the navigation server.
+    pub transport: NmeaOutputTransport,
+    /// TCP address of the navigation instrument or multiplexer.
+    pub address: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NmeaOutputTransport {
+    #[default]
+    Tcp,
+    Server,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
 pub struct CollisionConfig {
     pub cpa_nm: f64,
     pub tcpa_minutes: f64,
@@ -459,6 +479,12 @@ impl AppConfig {
         }
         if self.track.checkpoint_interval_seconds == 0 {
             bail!("track.checkpoint_interval_seconds doit être supérieur à zéro");
+        }
+        if self.nmea_output.enabled && !is_host_and_port(&self.nmea_output.address) {
+            bail!(
+                "nmea_output.address doit être hôte:port (par ex. 192.168.3.10:10110): {:?}",
+                self.nmea_output.address
+            );
         }
         if !self.collision.cpa_nm.is_finite()
             || self.collision.cpa_nm <= 0.0
@@ -689,6 +715,16 @@ impl Default for StreamingConfig {
             port: 8080,
             fps: 5,
             jpeg_quality: 70,
+        }
+    }
+}
+
+impl Default for NmeaOutputConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            transport: NmeaOutputTransport::Tcp,
+            address: "127.0.0.1:10111".into(),
         }
     }
 }

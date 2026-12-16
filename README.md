@@ -97,7 +97,7 @@ sudo apt install build-essential pkg-config libssl-dev dpkg-dev \
   libsdl2-dev libsdl2-ttf-dev libsdl2-gfx-dev \
   libgbm-dev libegl1-mesa-dev
 ./packaging/build-deb.sh
-sudo apt install ./dist/sdl2-plotter_0.2.0_arm64.deb
+sudo apt install ./dist/sdl2-plotter_0.2.2_arm64.deb
 ```
 
 The package installs the application in `/opt/sdl2-plotter` and adds the
@@ -163,6 +163,21 @@ address = "auto"        # mDNS, or "HOST:23322" for a fixed address
 
 The pypilot client runs in a worker thread. A connection failure does not block
 the chart or stop the application.
+
+Automatic route steering uses NMEA 0183 APB over a separate TCP connection.
+It sends the true bearing to the selected waypoint. Enable it only when the
+pilot or multiplexer listens at the configured address:
+
+```toml
+[nmea_output]
+enabled = true
+transport = "server"       # "tcp" connects out, "server" listens
+address = "0.0.0.0:3200"
+```
+
+The output runs in a worker thread. A connection failure does not block the
+chart or stop the application. The pypilot panel remains available for manual
+mode and standby control.
 
 ### Diagnostics
 

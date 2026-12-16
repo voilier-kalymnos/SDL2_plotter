@@ -193,6 +193,52 @@ impl Session {
         }
     }
 
+    /// Advances the selected waypoint when the boat enters its arrival radius.
+    /// The last waypoint stops route navigation but does not touch pypilot.
+    pub fn update_pilot_navigation(&mut self) {
+        if !self.state.goto || !self.boat.position_valid {
+            return;
+        }
+        loop {
+            if !self
+                .route
+                .waypoint_passed(self.state.nav_id, self.boat.position())
+            {
+                return;
+            }
+            let last = self.route.get_nb_wp().saturating_sub(1);
+            if self.state.nav_id >= last {
+                self.state.goto = false;
+                crate::diagnostics::record("INFO", "Dernier waypoint atteint");
+                return;
+            }
+            self.state.nav_id += 1;
+            crate::diagnostics::record(
+                "INFO",
+                format!("Waypoint suivant sélectionné: {}", self.state.nav_id + 1),
+            );
+        }
+    }
+
+    /// Returns the true rhumb-line bearing to the selected waypoint.
+    pub fn pilot_heading_command(&self) -> Option<f64> {
+        if !self.state.goto || !self.boat.position_valid {
+            return None;
+        }
+        self.route
+            .calc_route_mn_from_boat(self.state.nav_id, self.boat.position())
+            .map(|(_, bearing, _)| bearing)
+    }
+
+    /// Returns an APB sentence for the active waypoint.
+    pub fn nmea_apb_sentence(&self) -> Option<String> {
+        let heading = self.pilot_heading_command()?;
+        Some(crate::plugins::nmea_output::apb_sentence(
+            heading,
+            self.state.nav_id,
+        ))
+    }
+
     /// The variation in use: the live one, else the magnetic model's at the
     /// boat (or, before the first fix, at the chart centre). The model's
     /// date is the GPS date while the fix is valid, else the system clock.
