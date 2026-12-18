@@ -510,12 +510,6 @@ impl<'ttf> Plotter<'ttf> {
             if self.update.tick() {
                 self.dirty = true;
             }
-            if self.update.should_stop() {
-                if self.update.should_spawn_restart() {
-                    self.restart_requested = true;
-                }
-                self.session.running = false;
-            }
         }
         let remote_commands = self
             .streamer

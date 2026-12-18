@@ -38,8 +38,7 @@ enum State {
     Available(Release),
     UpToDate,
     Installing,
-    ReadyToRestart,
-    Restarting,
+    Updated,
     Error(String),
 }
 
@@ -51,7 +50,6 @@ pub(crate) struct UpdateDialog<'ttf> {
     receiver: Option<Receiver<WorkerEvent>>,
     spinner: usize,
     last_spin: Instant,
-    restart_requested: bool,
 }
 
 impl<'ttf> UpdateDialog<'ttf> {
@@ -69,7 +67,6 @@ impl<'ttf> UpdateDialog<'ttf> {
             receiver: None,
             spinner: 0,
             last_spin: Instant::now(),
-            restart_requested: false,
         })
     }
 
@@ -117,11 +114,8 @@ impl<'ttf> UpdateDialog<'ttf> {
                             State::UpToDate
                         }
                         WorkerEvent::Installed => {
-                            crate::diagnostics::record(
-                                "INFO",
-                                "Mise à jour installée; confirmation de redémarrage requise",
-                            );
-                            State::ReadyToRestart
+                            crate::diagnostics::record("INFO", "Mise à jour effectuée");
+                            State::Updated
                         }
                         WorkerEvent::Error(error) => {
                             crate::diagnostics::record(
@@ -152,14 +146,6 @@ impl<'ttf> UpdateDialog<'ttf> {
         changed
     }
 
-    pub(crate) fn should_stop(&self) -> bool {
-        self.restart_requested
-    }
-
-    pub(crate) fn should_spawn_restart(&self) -> bool {
-        self.restart_requested
-    }
-
     pub(crate) fn handle_event(&mut self, event: &Event) -> bool {
         match event {
             Event::KeyDown {
@@ -169,7 +155,7 @@ impl<'ttf> UpdateDialog<'ttf> {
             } => {
                 if matches!(
                     self.state,
-                    State::Available(_) | State::ReadyToRestart | State::UpToDate | State::Error(_)
+                    State::Available(_) | State::Updated | State::UpToDate | State::Error(_)
                 ) {
                     self.state = State::Closed;
                     true
@@ -198,17 +184,9 @@ impl<'ttf> UpdateDialog<'ttf> {
                 self.begin_install();
                 true
             }
-            State::ReadyToRestart if self.restart_button().contains_point(Point::new(x, y)) => {
-                self.request_restart();
-                true
-            }
-            State::Available(_) | State::UpToDate | State::Error(_)
+            State::Available(_) | State::Updated | State::UpToDate | State::Error(_)
                 if self.close_button().contains_point(Point::new(x, y)) =>
             {
-                self.state = State::Closed;
-                true
-            }
-            State::ReadyToRestart if self.close_button().contains_point(Point::new(x, y)) => {
                 self.state = State::Closed;
                 true
             }
@@ -222,11 +200,7 @@ impl<'ttf> UpdateDialog<'ttf> {
                 self.begin_install();
                 true
             }
-            State::ReadyToRestart => {
-                self.request_restart();
-                true
-            }
-            State::UpToDate | State::Error(_) => {
+            State::Updated | State::UpToDate | State::Error(_) => {
                 self.state = State::Closed;
                 true
             }
@@ -256,15 +230,6 @@ impl<'ttf> UpdateDialog<'ttf> {
         );
     }
 
-    fn request_restart(&mut self) {
-        if !matches!(self.state, State::ReadyToRestart) {
-            return;
-        }
-        self.state = State::Restarting;
-        self.restart_requested = true;
-        crate::diagnostics::record("INFO", "Redémarrage de plotter demandé");
-    }
-
     pub(crate) fn show(&self, canvas: &mut WindowCanvas) -> Result<(), String> {
         canvas.set_blend_mode(BlendMode::Blend);
         canvas.set_draw_color(Color::RGBA(0, 0, 0, 180));
@@ -291,10 +256,7 @@ impl<'ttf> UpdateDialog<'ttf> {
             }
             State::UpToDate => "Pas de mise à jour disponible.",
             State::Installing => "Installation en cours...",
-            State::ReadyToRestart => {
-                return self.show_restart_confirmation(canvas, panel);
-            }
-            State::Restarting => "Redémarrage...",
+            State::Updated => "Mise à jour effectuée.",
             State::Error(error) => error,
             State::Closed => return Ok(()),
         };
@@ -308,27 +270,12 @@ impl<'ttf> UpdateDialog<'ttf> {
         )?;
         if matches!(self.state, State::Checking | State::Installing) {
             self.draw_spinner(canvas, panel)?;
-        } else if matches!(self.state, State::UpToDate | State::Error(_)) {
+        } else if matches!(
+            self.state,
+            State::Updated | State::UpToDate | State::Error(_)
+        ) {
             self.draw_button(canvas, self.close_button(), "Close")?;
         }
-        Ok(())
-    }
-
-    fn show_restart_confirmation(
-        &self,
-        canvas: &mut WindowCanvas,
-        panel: Rect,
-    ) -> Result<(), String> {
-        draw_text(
-            canvas,
-            &self.font,
-            "Mise à jour installée. Redémarrer maintenant ?",
-            Rect::new(panel.x + 20, panel.y + 75, panel.width() - 40, 48),
-            TextAlign::Centered,
-            Color::RGB(235, 235, 235),
-        )?;
-        self.draw_button(canvas, self.restart_button(), "Restart")?;
-        self.draw_button(canvas, self.close_button(), "Cancel")?;
         Ok(())
     }
 
@@ -414,10 +361,6 @@ impl<'ttf> UpdateDialog<'ttf> {
             BUTTON_WIDTH,
             BUTTON_HEIGHT,
         )
-    }
-
-    fn restart_button(&self) -> Rect {
-        self.update_button()
     }
 }
 
