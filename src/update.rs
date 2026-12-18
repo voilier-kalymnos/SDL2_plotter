@@ -28,7 +28,7 @@ struct Release {
 enum WorkerEvent {
     Available(Release),
     UpToDate,
-    Installed,
+    Installed { service_restart: bool },
     Error(String),
 }
 
@@ -38,7 +38,7 @@ enum State {
     Available(Release),
     UpToDate,
     Installing,
-    Restarting,
+    Restarting { service_restart: bool },
     Error(String),
 }
 
@@ -113,12 +113,12 @@ impl<'ttf> UpdateDialog<'ttf> {
                             crate::diagnostics::record("INFO", "Aucune mise à jour disponible");
                             State::UpToDate
                         }
-                        WorkerEvent::Installed => {
+                        WorkerEvent::Installed { service_restart } => {
                             crate::diagnostics::record(
                                 "INFO",
                                 "Mise à jour installée; redémarrage demandé",
                             );
-                            State::Restarting
+                            State::Restarting { service_restart }
                         }
                         WorkerEvent::Error(error) => {
                             crate::diagnostics::record(
@@ -149,8 +149,17 @@ impl<'ttf> UpdateDialog<'ttf> {
         changed
     }
 
-    pub(crate) fn should_restart(&self) -> bool {
-        matches!(self.state, State::Restarting)
+    pub(crate) fn should_stop(&self) -> bool {
+        matches!(self.state, State::Restarting { .. })
+    }
+
+    pub(crate) fn should_spawn_restart(&self) -> bool {
+        matches!(
+            self.state,
+            State::Restarting {
+                service_restart: false
+            }
+        )
     }
 
     pub(crate) fn handle_event(&mut self, event: &Event) -> bool {
@@ -226,7 +235,7 @@ impl<'ttf> UpdateDialog<'ttf> {
         self.state = State::Installing;
         std::thread::spawn(move || {
             let event = match install_release(&release) {
-                Ok(()) => WorkerEvent::Installed,
+                Ok(service_restart) => WorkerEvent::Installed { service_restart },
                 Err(error) => WorkerEvent::Error(error),
             };
             let _ = sender.send(event);
@@ -263,7 +272,7 @@ impl<'ttf> UpdateDialog<'ttf> {
             }
             State::UpToDate => "Pas de mise à jour disponible.",
             State::Installing => "Installation en cours...",
-            State::Restarting => "Redémarrage...",
+            State::Restarting { .. } => "Redémarrage...",
             State::Error(error) => error,
             State::Closed => return Ok(()),
         };
@@ -418,7 +427,7 @@ fn fetch_latest() -> Result<Option<Release>, String> {
     }))
 }
 
-fn install_release(release: &Release) -> Result<(), String> {
+fn install_release(release: &Release) -> Result<bool, String> {
     let path = std::env::temp_dir().join(&release.name);
     let path_string = path.to_string_lossy().into_owned();
     command(
@@ -439,7 +448,20 @@ fn install_release(release: &Release) -> Result<(), String> {
     let _ = std::fs::remove_file(&path);
     result?;
     command("sudo", &["-n", "systemctl", "daemon-reload"])?;
-    Ok(())
+    let user = std::env::var("USER").unwrap_or_else(|_| "dietpi".to_string());
+    let service = format!("sdl2-plotter@{user}.service");
+    let active = Command::new("systemctl")
+        .args(["is-active", "--quiet", &service])
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false);
+    if active {
+        command(
+            "sudo",
+            &["-n", "systemctl", "restart", "--no-block", &service],
+        )?;
+    }
+    Ok(active)
 }
 
 fn command(program: &str, args: &[&str]) -> Result<String, String> {
