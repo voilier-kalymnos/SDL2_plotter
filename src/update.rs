@@ -256,7 +256,7 @@ impl<'ttf> UpdateDialog<'ttf> {
             }
             State::UpToDate => "Pas de mise à jour disponible.",
             State::Installing => "Installation en cours...",
-            State::Updated => "Mise à jour effectuée.",
+            State::Updated => "Mise à jour effectuée. Redémarrage nécessaire.",
             State::Error(error) => error,
             State::Closed => return Ok(()),
         };
