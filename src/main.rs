@@ -63,10 +63,13 @@ async fn main() -> anyhow::Result<()> {
     if let Err(error) = &result {
         diagnostics::record("ERROR", format!("{error:#}"));
     }
-    result
+    if result.as_ref().is_ok_and(|restart| *restart) {
+        restart_application()?;
+    }
+    result.map(|_| ())
 }
 
-async fn run() -> anyhow::Result<()> {
+async fn run() -> anyhow::Result<bool> {
     let config_path = std::path::Path::new(DEFAULT_PLOTTER);
     let config_was_missing = !config_path.exists();
     let mut config = config::AppConfig::load_or_create(config_path)?;
@@ -150,15 +153,18 @@ async fn run() -> anyhow::Result<()> {
         &mut texture,
         config_path,
     );
-    if result.is_ok() && plotter.restart_requested() {
-        let executable = std::env::current_exe()?;
-        std::process::Command::new(executable)
-            .args(std::env::args_os().skip(1))
-            .spawn()
-            .map_err(|error| anyhow::anyhow!("Impossible de redémarrer plotter: {error}"))?;
-        diagnostics::record("INFO", "Redémarrage de plotter lancé");
-    }
-    result
+    let restart = result.is_ok() && plotter.restart_requested();
+    result.map(|()| restart)
+}
+
+fn restart_application() -> anyhow::Result<()> {
+    let executable = std::env::current_exe()?;
+    std::process::Command::new(executable)
+        .args(std::env::args_os().skip(1))
+        .spawn()
+        .map_err(|error| anyhow::anyhow!("Impossible de redémarrer plotter: {error}"))?;
+    diagnostics::record("INFO", "Redémarrage de plotter lancé");
+    Ok(())
 }
 
 fn config_matches_package_default(path: &std::path::Path) -> bool {
