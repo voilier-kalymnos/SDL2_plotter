@@ -64,6 +64,8 @@ async fn main() -> anyhow::Result<()> {
         diagnostics::record("ERROR", format!("{error:#}"));
     }
     if result.as_ref().is_ok_and(|restart| *restart) {
+        diagnostics::record("INFO", "Attente avant le redémarrage de plotter");
+        std::thread::sleep(std::time::Duration::from_secs(2));
         restart_application()?;
     }
     result.map(|_| ())
