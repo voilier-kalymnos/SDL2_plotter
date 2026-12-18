@@ -34,12 +34,15 @@ mkdir -p \
     "$BUILD_DIR/opt/sdl2-plotter/default" \
     "$BUILD_DIR/usr/share/applications" \
     "$BUILD_DIR/usr/bin" \
+    "$BUILD_DIR/usr/lib/systemd/system" \
     "$OUTPUT_DIR"
 
 cp "$ROOT/packaging/deb/DEBIAN/control" "$BUILD_DIR/DEBIAN/control"
 cp "$ROOT/packaging/sdl2-plotter" "$BUILD_DIR/usr/bin/sdl2-plotter"
 cp "$ROOT/packaging/sdl2-plotter.desktop" \
     "$BUILD_DIR/usr/share/applications/sdl2-plotter.desktop"
+cp "$ROOT/packaging/sdl2-plotter@.service" \
+    "$BUILD_DIR/usr/lib/systemd/system/sdl2-plotter@.service"
 cp "$ROOT/target/release/plotter" "$BUILD_DIR/opt/sdl2-plotter/plotter"
 cp "$ROOT/assets/Montserrat-Regular.ttf" "$ROOT/assets/Montserrat-Bold.ttf" \
     "$BUILD_DIR/opt/sdl2-plotter/assets/"

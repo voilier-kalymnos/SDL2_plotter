@@ -205,6 +205,13 @@ impl Plotter<'_> {
             self.handle_chart_manager_event(&event);
             return Ok(());
         }
+        #[cfg(target_os = "linux")]
+        if self.update.is_open() {
+            if self.update.handle_event(&event) {
+                self.dirty = true;
+            }
+            return Ok(());
+        }
         if self.session.confirmation.is_open() {
             match event {
                 Event::KeyDown {

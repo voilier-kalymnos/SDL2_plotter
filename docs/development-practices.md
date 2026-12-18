@@ -130,5 +130,7 @@ For 64-bit Raspberry Pi OS, the `.deb` package should provide:
 - the `sdl2-plotter` command;
 - an entry in the graphical application menu.
 
-Additional charts belong in `~/map`. GPX files belong in `~/gpx`. The current
-package does not start a `systemd` service automatically.
+Additional charts belong in `~/map`. GPX files belong in `~/gpx`. The package
+also installs `sdl2-plotter@.service` for DietPi installations without a
+desktop. It is not enabled automatically; enable it for the selected user with
+`sudo systemctl enable --now sdl2-plotter@dietpi.service`.

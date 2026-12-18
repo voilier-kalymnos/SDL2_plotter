@@ -97,7 +97,7 @@ sudo apt install build-essential pkg-config libssl-dev dpkg-dev \
   libsdl2-dev libsdl2-ttf-dev libsdl2-gfx-dev \
   libgbm-dev libegl1-mesa-dev
 ./packaging/build-deb.sh
-sudo apt install ./dist/sdl2-plotter_0.2.2_arm64.deb
+sudo apt install ./dist/sdl2-plotter_0.2.9_arm64.deb
 ```
 
 The package installs the application in `/opt/sdl2-plotter` and adds the
@@ -111,6 +111,42 @@ Run the application from the graphical Raspberry Pi OS session:
 
 ```bash
 sdl2-plotter
+```
+
+### DietPi without a desktop
+
+The package also installs a `systemd` service template for a dedicated HDMI
+display. It uses SDL's `kmsdrm` video driver and does not require a desktop
+environment.
+
+Install the package, then replace `dietpi` with the Linux user that owns the
+plotter files:
+
+```bash
+sudo systemctl enable --now sdl2-plotter@dietpi.service
+```
+
+Check the service and its log with:
+
+```bash
+systemctl status sdl2-plotter@dietpi.service
+journalctl -u sdl2-plotter@dietpi.service -f
+```
+
+The user must belong to the `video`, `render` and `input` groups. The service
+uses the user's home directory as its working directory, so charts and runtime
+files keep their normal relative paths.
+
+On Linux, `App > Update...` checks the latest GitHub release and installs its
+`*_arm64.deb` asset with non-interactive `sudo apt`. The DietPi user must have
+passwordless `sudo` for this action. The modal shows the available version,
+keeps a spinner during the download and installation, and restarts the
+application after a successful update.
+
+For a first test, keep the desktop active and run:
+
+```bash
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy cargo run --release
 ```
 
 ## Configuration

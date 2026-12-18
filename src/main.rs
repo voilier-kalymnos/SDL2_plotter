@@ -27,6 +27,8 @@ mod setup;
 mod state;
 mod topbar;
 mod track;
+#[cfg(target_os = "linux")]
+mod update;
 mod waypoints;
 
 const DEFAULT_PLOTTER: &str = "default/plotter.toml";

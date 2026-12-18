@@ -1,0 +1,26 @@
+[Unit]
+Description=SDL2 Plotter chart display for %i
+Wants=network-online.target
+After=network-online.target local-fs.target
+
+[Service]
+Type=simple
+User=%i
+SupplementaryGroups=video render input
+WorkingDirectory=/home/%i
+RuntimeDirectory=sdl2-plotter
+RuntimeDirectoryMode=0700
+Environment=HOME=/home/%i
+Environment=XDG_RUNTIME_DIR=/run/sdl2-plotter
+Environment=LD_PRELOAD=/lib/aarch64-linux-gnu/libudev.so.1
+Environment=SDL_VIDEODRIVER=kmsdrm
+Environment=SDL_KMSDRM_DEVICE_INDEX=1
+Environment=SDL_AUDIODRIVER=dummy
+ExecStart=/usr/bin/sdl2-plotter
+Restart=on-failure
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

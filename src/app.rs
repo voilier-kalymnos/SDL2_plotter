@@ -102,6 +102,8 @@ pub(crate) struct Plotter<'ttf> {
     bottom_controls: bottom_controls::BottomControlsView<'ttf>,
     /// The details window of the AIS target tapped.
     ais_info: ais_info::AisInfoView<'ttf>,
+    #[cfg(target_os = "linux")]
+    update: crate::update::UpdateDialog<'ttf>,
     thumbnails: mbtiles_renderer::Thumbnails,
     text_input: sdl2::keyboard::TextInputUtil,
     mouse: Mouse,
@@ -317,6 +319,9 @@ impl<'ttf> Plotter<'ttf> {
                 .map_err(anyhow::Error::msg)?;
         let ais_info = ais_info::AisInfoView::new(ttf_context, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
+        #[cfg(target_os = "linux")]
+        let update = crate::update::UpdateDialog::new(ttf_context, width, height, &config.fonts)
+            .map_err(anyhow::Error::msg)?;
         let route = route::Route::load(&files.route);
         let track = track::Track::with_checkpoint_interval(
             &files.track,
@@ -378,6 +383,8 @@ impl<'ttf> Plotter<'ttf> {
             chart_manager,
             bottom_controls,
             ais_info,
+            #[cfg(target_os = "linux")]
+            update,
             thumbnails: mbtiles_renderer::Thumbnails::new(),
             text_input,
             mouse: Mouse::Hand,
@@ -454,6 +461,8 @@ impl<'ttf> Plotter<'ttf> {
         self.chart_manager.resize(width, height);
         self.bottom_controls.resize(width, height);
         self.ais_info.resize(height);
+        #[cfg(target_os = "linux")]
+        self.update.resize(width, height);
         self.dirty = true;
         crate::diagnostics::record("INFO", format!("Fenêtre redimensionnée: {width}x{height}"));
         Ok(())
@@ -496,6 +505,16 @@ impl<'ttf> Plotter<'ttf> {
         // Input converts clicks with the geometry the renderer holds;
         // make sure it reflects the current state, not the last frame.
         self.session.sync_view();
+        #[cfg(target_os = "linux")]
+        {
+            if self.update.tick() {
+                self.dirty = true;
+            }
+            if self.update.should_restart() {
+                self.restart_requested = true;
+                self.session.running = false;
+            }
+        }
         let remote_commands = self
             .streamer
             .as_mut()
@@ -721,6 +740,40 @@ impl<'ttf> Plotter<'ttf> {
     /// Runs an action on the session and schedules a redraw. Opening the
     /// chart manager is the shell's: the window holds SDL state.
     fn execute_action(&mut self, action: AppAction) {
+        #[cfg(target_os = "linux")]
+        if action == AppAction::Update {
+            self.update.start();
+            self.topbar.close();
+        } else if action == AppAction::OpenSetup {
+            self.setup_requested = true;
+            self.topbar.close();
+        } else if action == AppAction::About {
+            self.about_dialog.open();
+            self.topbar.close();
+        } else if action == AppAction::OpenChartManager {
+            self.chart_manager.open();
+            self.session.highlight = None;
+            self.topbar.close();
+        } else if let Some(kind) = match action {
+            AppAction::ExportRouteGpx => Some(ExportKind::Route),
+            AppAction::ExportTrackGpx => Some(ExportKind::Track),
+            AppAction::ExportWaypointsGpx => Some(ExportKind::Waypoints),
+            _ => None,
+        } {
+            self.export_dialog.open(kind);
+            self.text_input.start();
+        } else if let Some(kind) = match action {
+            AppAction::ImportRouteGpx => Some(ImportKind::Route),
+            AppAction::ImportTrackGpx => Some(ImportKind::Track),
+            AppAction::ImportWaypointsGpx => Some(ImportKind::Waypoints),
+            _ => None,
+        } {
+            self.import_dialog.open(kind, &self.session.export_dir);
+        } else {
+            self.session.execute_action(action);
+            self.send_nmea_apb(true);
+        }
+        #[cfg(not(target_os = "linux"))]
         if action == AppAction::OpenSetup {
             self.setup_requested = true;
             self.topbar.close();

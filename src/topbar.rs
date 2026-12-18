@@ -52,13 +52,15 @@ impl MenuBar {
     /// The menu bar. Layers are chosen in the chart manager and photos
     /// with the photo button, so the App menu holds the manager.
     pub fn new(ais_enabled: bool, track_enabled: bool, magnetic_enabled: bool) -> Self {
-        let app_entries = vec![
+        let mut app_entries = vec![
             entry("Chart manager...", AppAction::OpenChartManager),
             entry("Settings...", AppAction::OpenSetup),
             entry("About", AppAction::About),
             entry("Hide : Ctrl+W", AppAction::MinimizeWindow),
             entry("Exit", AppAction::Quit),
         ];
+        #[cfg(target_os = "linux")]
+        app_entries.insert(2, entry("Update...", AppAction::Update));
         let mut menus = vec![
             Menu {
                 title: "App",

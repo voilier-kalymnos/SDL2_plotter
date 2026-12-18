@@ -17,6 +17,7 @@ pub enum AppAction {
     /// Open the chart manager window (the shell's, not the session's).
     OpenChartManager,
     OpenSetup,
+    Update,
     About,
     /// Minimize the SDL window without stopping the application.
     MinimizeWindow,
@@ -71,6 +72,7 @@ impl AppAction {
             Self::NextPhoto => "NextPhoto",
             Self::OpenChartManager => "OpenChartManager",
             Self::OpenSetup => "OpenSetup",
+            Self::Update => "Update",
             Self::About => "About",
             Self::MinimizeWindow => "MinimizeWindow",
             Self::FollowOn => "On",
