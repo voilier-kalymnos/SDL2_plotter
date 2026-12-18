@@ -259,6 +259,11 @@ impl Plotter<'_> {
                 .show(&mut screen.canvas)
                 .map_err(anyhow::Error::msg)?;
         }
+        if self.help_dialog.is_open() {
+            self.help_dialog
+                .show(&mut screen.canvas)
+                .map_err(anyhow::Error::msg)?;
+        }
         #[cfg(target_os = "linux")]
         if self.update.is_open() {
             self.update

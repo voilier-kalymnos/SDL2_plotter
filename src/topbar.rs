@@ -56,6 +56,7 @@ impl MenuBar {
             entry("Chart manager...", AppAction::OpenChartManager),
             entry("Settings...", AppAction::OpenSetup),
             entry("About", AppAction::About),
+            entry("Help", AppAction::Help),
             entry("Hide : Ctrl+W", AppAction::MinimizeWindow),
             entry("Exit", AppAction::Quit),
         ];

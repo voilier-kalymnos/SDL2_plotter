@@ -19,6 +19,7 @@ pub enum AppAction {
     OpenSetup,
     Update,
     About,
+    Help,
     /// Minimize the SDL window without stopping the application.
     MinimizeWindow,
     FollowOn,
@@ -74,6 +75,7 @@ impl AppAction {
             Self::OpenSetup => "OpenSetup",
             Self::Update => "Update",
             Self::About => "About",
+            Self::Help => "Help",
             Self::MinimizeWindow => "MinimizeWindow",
             Self::FollowOn => "On",
             Self::FollowOff => "Off",
