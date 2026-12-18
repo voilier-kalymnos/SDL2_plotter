@@ -29,6 +29,7 @@ enum WorkerEvent {
     Available(Release),
     UpToDate,
     Installed { service_restart: bool },
+    RestartScheduled,
     Error(String),
 }
 
@@ -38,6 +39,8 @@ enum State {
     Available(Release),
     UpToDate,
     Installing,
+    ReadyToRestart { service_restart: bool },
+    SchedulingRestart,
     Restarting { service_restart: bool },
     Error(String),
 }
@@ -116,9 +119,15 @@ impl<'ttf> UpdateDialog<'ttf> {
                         WorkerEvent::Installed { service_restart } => {
                             crate::diagnostics::record(
                                 "INFO",
-                                "Mise à jour installée; redémarrage demandé",
+                                "Mise à jour installée; confirmation de redémarrage requise",
                             );
-                            State::Restarting { service_restart }
+                            State::ReadyToRestart { service_restart }
+                        }
+                        WorkerEvent::RestartScheduled => {
+                            crate::diagnostics::record("INFO", "Redémarrage du service demandé");
+                            State::Restarting {
+                                service_restart: true,
+                            }
                         }
                         WorkerEvent::Error(error) => {
                             crate::diagnostics::record(
@@ -139,8 +148,10 @@ impl<'ttf> UpdateDialog<'ttf> {
                 }
             }
         }
-        if matches!(self.state, State::Checking | State::Installing)
-            && self.last_spin.elapsed() >= Duration::from_millis(120)
+        if matches!(
+            self.state,
+            State::Checking | State::Installing | State::SchedulingRestart
+        ) && self.last_spin.elapsed() >= Duration::from_millis(120)
         {
             self.spinner = (self.spinner + 1) % 8;
             self.last_spin = Instant::now();
@@ -171,7 +182,10 @@ impl<'ttf> UpdateDialog<'ttf> {
             } => {
                 if matches!(
                     self.state,
-                    State::Available(_) | State::UpToDate | State::Error(_)
+                    State::Available(_)
+                        | State::ReadyToRestart { .. }
+                        | State::UpToDate
+                        | State::Error(_)
                 ) {
                     self.state = State::Closed;
                     true
@@ -200,7 +214,19 @@ impl<'ttf> UpdateDialog<'ttf> {
                 self.begin_install();
                 true
             }
+            State::ReadyToRestart { .. }
+                if self.restart_button().contains_point(Point::new(x, y)) =>
+            {
+                self.request_restart();
+                true
+            }
             State::Available(_) | State::UpToDate | State::Error(_)
+                if self.close_button().contains_point(Point::new(x, y)) =>
+            {
+                self.state = State::Closed;
+                true
+            }
+            State::ReadyToRestart { .. }
                 if self.close_button().contains_point(Point::new(x, y)) =>
             {
                 self.state = State::Closed;
@@ -214,6 +240,10 @@ impl<'ttf> UpdateDialog<'ttf> {
         match self.state {
             State::Available(_) => {
                 self.begin_install();
+                true
+            }
+            State::ReadyToRestart { .. } => {
+                self.request_restart();
                 true
             }
             State::UpToDate | State::Error(_) => {
@@ -246,6 +276,35 @@ impl<'ttf> UpdateDialog<'ttf> {
         );
     }
 
+    fn request_restart(&mut self) {
+        let State::ReadyToRestart { service_restart } = self.state else {
+            return;
+        };
+        if !service_restart {
+            self.state = State::Restarting {
+                service_restart: false,
+            };
+            crate::diagnostics::record("INFO", "Redémarrage de plotter demandé");
+            return;
+        }
+
+        let service = service_name();
+        let (sender, receiver) = mpsc::channel();
+        self.receiver = Some(receiver);
+        self.state = State::SchedulingRestart;
+        std::thread::spawn(move || {
+            let event = match command(
+                "sudo",
+                &["-n", "systemctl", "restart", "--no-block", &service],
+            ) {
+                Ok(_) => WorkerEvent::RestartScheduled,
+                Err(error) => WorkerEvent::Error(error),
+            };
+            let _ = sender.send(event);
+        });
+        crate::diagnostics::record("INFO", "Demande de redémarrage du service démarrée");
+    }
+
     pub(crate) fn show(&self, canvas: &mut WindowCanvas) -> Result<(), String> {
         canvas.set_blend_mode(BlendMode::Blend);
         canvas.set_draw_color(Color::RGBA(0, 0, 0, 180));
@@ -272,7 +331,10 @@ impl<'ttf> UpdateDialog<'ttf> {
             }
             State::UpToDate => "Pas de mise à jour disponible.",
             State::Installing => "Installation en cours...",
-            State::Restarting { .. } => "Redémarrage...",
+            State::ReadyToRestart { .. } => {
+                return self.show_restart_confirmation(canvas, panel);
+            }
+            State::SchedulingRestart | State::Restarting { .. } => "Redémarrage...",
             State::Error(error) => error,
             State::Closed => return Ok(()),
         };
@@ -284,11 +346,32 @@ impl<'ttf> UpdateDialog<'ttf> {
             TextAlign::Centered,
             Color::RGB(235, 235, 235),
         )?;
-        if matches!(self.state, State::Checking | State::Installing) {
+        if matches!(
+            self.state,
+            State::Checking | State::Installing | State::SchedulingRestart
+        ) {
             self.draw_spinner(canvas, panel)?;
         } else if matches!(self.state, State::UpToDate | State::Error(_)) {
             self.draw_button(canvas, self.close_button(), "Close")?;
         }
+        Ok(())
+    }
+
+    fn show_restart_confirmation(
+        &self,
+        canvas: &mut WindowCanvas,
+        panel: Rect,
+    ) -> Result<(), String> {
+        draw_text(
+            canvas,
+            &self.font,
+            "Mise à jour installée. Redémarrer maintenant ?",
+            Rect::new(panel.x + 20, panel.y + 75, panel.width() - 40, 48),
+            TextAlign::Centered,
+            Color::RGB(235, 235, 235),
+        )?;
+        self.draw_button(canvas, self.restart_button(), "Restart")?;
+        self.draw_button(canvas, self.close_button(), "Cancel")?;
         Ok(())
     }
 
@@ -375,6 +458,10 @@ impl<'ttf> UpdateDialog<'ttf> {
             BUTTON_HEIGHT,
         )
     }
+
+    fn restart_button(&self) -> Rect {
+        self.update_button()
+    }
 }
 
 fn fetch_latest() -> Result<Option<Release>, String> {
@@ -448,20 +535,21 @@ fn install_release(release: &Release) -> Result<bool, String> {
     let _ = std::fs::remove_file(&path);
     result?;
     command("sudo", &["-n", "systemctl", "daemon-reload"])?;
-    let user = std::env::var("USER").unwrap_or_else(|_| "dietpi".to_string());
-    let service = format!("sdl2-plotter@{user}.service");
+    let service = service_name();
     let active = Command::new("systemctl")
         .args(["is-active", "--quiet", &service])
         .status()
         .map(|status| status.success())
         .unwrap_or(false);
     if active {
-        command(
-            "sudo",
-            &["-n", "systemctl", "restart", "--no-block", &service],
-        )?;
+        crate::diagnostics::record("INFO", "Service plotter détecté");
     }
     Ok(active)
+}
+
+fn service_name() -> String {
+    let user = std::env::var("USER").unwrap_or_else(|_| "dietpi".to_string());
+    format!("sdl2-plotter@{user}.service")
 }
 
 fn command(program: &str, args: &[&str]) -> Result<String, String> {
