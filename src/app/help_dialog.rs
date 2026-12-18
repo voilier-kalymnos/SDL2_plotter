@@ -12,33 +12,66 @@ const BUTTON_HEIGHT: u32 = 38;
 const LINE_HEIGHT: i32 = 27;
 
 const HELP_LINES: &[(&str, bool)] = &[
-    ("Setup", true),
+    ("SDL2 Plotter is a marine chart application.", false),
     (
-        "Configure the position source, display mode, AIS, streaming and pypilot.",
+        "It displays electronic charts and your vessel position.",
         false,
     ),
+    ("Setup", true),
+    ("Setup is the configuration wizard for SDL2 Plotter.", false),
+    ("Select the source of your vessel position:", false),
+    ("Signal K, NMEA 0183, USB GPS or GPSD.", false),
+    ("Choose fullscreen or windowed mode.", false),
+    (
+        "Enable or disable streaming, AIS, collision alerts and pypilot.",
+        false,
+    ),
+    ("Enter the pypilot network address when required.", false),
     ("Open App > Settings to change these options.", false),
     ("Chart Manager", true),
+    ("Chart Manager controls the available chart files.", false),
     (
-        "Organize charts, rename files, choose chart types and layers.",
+        "Rename charts and choose their type: chart, satellite or map.",
         false,
     ),
+    ("Organize charts into layers and change their order.", false),
+    ("Hide charts that you do not want to use.", false),
     (
-        "You can hide charts, change their order or lock the current chart.",
+        "Lock the current chart when automatic switching is not wanted.",
         false,
     ),
     ("Update", true),
+    ("Update checks GitHub for a newer version.", false),
     (
-        "Check GitHub and install a newer version when one is available.",
+        "If one is available, it downloads and installs the update.",
         false,
     ),
-    ("After the update, close and restart SDL2 Plotter.", false),
+    (
+        "When complete, the message says: Update completed. Restart required.",
+        false,
+    ),
+    (
+        "Close and start SDL2 Plotter again to use the new version.",
+        false,
+    ),
+    ("Do not turn off the computer during the update.", false),
     ("Fullscreen", true),
-    ("Use fullscreen on a dedicated chart display.", false),
+    ("Use fullscreen on a dedicated chart-table display.", false),
     ("Use windowed mode when working from a desktop.", false),
+    (
+        "Restart the application after changing this setting.",
+        false,
+    ),
     ("Streaming", true),
     (
-        "Enable streaming in Setup, then open http://RPI_ADDRESS:8090/.",
+        "Streaming shows the chart on a tablet or another computer.",
+        false,
+    ),
+    ("The devices must use the same local network.", false),
+    ("Enable streaming in Setup, then open this address:", false),
+    ("http://RPI_ADDRESS:8090/", false),
+    (
+        "Replace RPI_ADDRESS with the address of the plotter computer.",
         false,
     ),
     (
@@ -49,13 +82,18 @@ const HELP_LINES: &[(&str, bool)] = &[
         "Touch controls can pan, zoom, center and open navigation panels.",
         false,
     ),
+    ("The direct video stream is available at:", false),
+    ("http://RPI_ADDRESS:8090/stream", false),
     ("Basic use", true),
+    ("Use Center to return to your vessel.", false),
+    ("Enable Follow to keep the vessel centered.", false),
     (
-        "Use Center to return to the vessel. Enable Follow to keep it centered.",
+        "Use the menus for routes, waypoints, tracks, AIS and measurements.",
         false,
     ),
+    ("This application is a navigation aid.", false),
     (
-        "Routes, waypoints, tracks, AIS and measurements are available from the menus.",
+        "Always check official charts, instruments and surrounding conditions.",
         false,
     ),
 ];
@@ -65,6 +103,7 @@ pub(super) struct HelpDialog<'ttf> {
     screen_width: u32,
     screen_height: u32,
     open: bool,
+    scroll: usize,
 }
 
 impl<'ttf> HelpDialog<'ttf> {
@@ -79,6 +118,7 @@ impl<'ttf> HelpDialog<'ttf> {
             screen_width,
             screen_height,
             open: false,
+            scroll: 0,
         })
     }
 
@@ -88,6 +128,7 @@ impl<'ttf> HelpDialog<'ttf> {
 
     pub fn open(&mut self) {
         self.open = true;
+        self.scroll = 0;
     }
 
     pub fn close(&mut self) {
@@ -101,6 +142,16 @@ impl<'ttf> HelpDialog<'ttf> {
     pub fn handle_click(&mut self, x: i32, y: i32) {
         if self.close_button().contains_point(Point::new(x, y)) {
             self.close();
+        }
+    }
+
+    pub fn scroll(&mut self, amount: i32) {
+        let visible = self.visible_lines();
+        let maximum = HELP_LINES.len().saturating_sub(visible);
+        if amount > 0 {
+            self.scroll = self.scroll.saturating_sub(amount as usize);
+        } else {
+            self.scroll = (self.scroll + amount.unsigned_abs() as usize).min(maximum);
         }
     }
 
@@ -125,7 +176,8 @@ impl<'ttf> HelpDialog<'ttf> {
         )?;
 
         let mut y = panel.y + 62;
-        for (text, heading) in HELP_LINES {
+        let visible = self.visible_lines();
+        for (text, heading) in HELP_LINES.iter().skip(self.scroll).take(visible) {
             draw_text(
                 canvas,
                 &self.font,
@@ -153,6 +205,12 @@ impl<'ttf> HelpDialog<'ttf> {
             Color::WHITE,
         )?;
         Ok(())
+    }
+
+    fn visible_lines(&self) -> usize {
+        let panel = self.panel();
+        let content_height = self.close_button().y.saturating_sub(panel.y + 62).max(0) as u32;
+        (content_height / LINE_HEIGHT as u32).max(1) as usize
     }
 
     fn panel(&self) -> Rect {

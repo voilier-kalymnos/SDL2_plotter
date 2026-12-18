@@ -281,6 +281,7 @@ impl Plotter<'_> {
                     y,
                     ..
                 } => self.help_dialog.handle_click(x, y),
+                Event::MouseWheel { y, .. } => self.help_dialog.scroll(y),
                 _ => {}
             }
             self.dirty = true;
