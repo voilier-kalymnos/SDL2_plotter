@@ -17,6 +17,7 @@
     let previous = null;
     let pinchDistance = null;
     let touchOnButton = false;
+    const PINCH_ZOOM_THRESHOLD = 100;
 
     function send(command) {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(command));
@@ -129,7 +130,7 @@
         previous = touch;
       } else if (event.touches.length === 2 && pinchDistance !== null) {
         const current = distance(event.touches[0], event.touches[1]);
-        if (Math.abs(current - pinchDistance) >= 30) {
+        if (Math.abs(current - pinchDistance) >= PINCH_ZOOM_THRESHOLD) {
           send({ action: "zoom", delta: current > pinchDistance ? 1 : -1 });
           pinchDistance = current;
         }
