@@ -51,6 +51,7 @@ pub(crate) struct UpdateDialog<'ttf> {
     receiver: Option<Receiver<WorkerEvent>>,
     spinner: usize,
     last_spin: Instant,
+    restart_requested: bool,
 }
 
 impl<'ttf> UpdateDialog<'ttf> {
@@ -68,6 +69,7 @@ impl<'ttf> UpdateDialog<'ttf> {
             receiver: None,
             spinner: 0,
             last_spin: Instant::now(),
+            restart_requested: false,
         })
     }
 
@@ -151,11 +153,11 @@ impl<'ttf> UpdateDialog<'ttf> {
     }
 
     pub(crate) fn should_stop(&self) -> bool {
-        matches!(self.state, State::Restarting)
+        self.restart_requested
     }
 
     pub(crate) fn should_spawn_restart(&self) -> bool {
-        matches!(self.state, State::Restarting)
+        self.restart_requested
     }
 
     pub(crate) fn handle_event(&mut self, event: &Event) -> bool {
@@ -259,6 +261,7 @@ impl<'ttf> UpdateDialog<'ttf> {
             return;
         }
         self.state = State::Restarting;
+        self.restart_requested = true;
         crate::diagnostics::record("INFO", "Redémarrage de plotter demandé");
     }
 
