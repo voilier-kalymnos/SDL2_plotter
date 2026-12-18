@@ -535,21 +535,16 @@ fn install_release(release: &Release) -> Result<bool, String> {
     let _ = std::fs::remove_file(&path);
     result?;
     command("sudo", &["-n", "systemctl", "daemon-reload"])?;
-    let service = service_name();
-    let active = Command::new("systemctl")
-        .args(["is-active", "--quiet", &service])
-        .status()
-        .map(|status| status.success())
-        .unwrap_or(false);
-    if active {
-        crate::diagnostics::record("INFO", "Service plotter détecté");
-    }
-    Ok(active)
+    Ok(running_under_systemd_service())
 }
 
 fn service_name() -> String {
     let user = std::env::var("USER").unwrap_or_else(|_| "dietpi".to_string());
     format!("sdl2-plotter@{user}.service")
+}
+
+fn running_under_systemd_service() -> bool {
+    std::env::var_os("INVOCATION_ID").is_some()
 }
 
 fn command(program: &str, args: &[&str]) -> Result<String, String> {
