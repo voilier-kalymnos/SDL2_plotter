@@ -10,7 +10,7 @@ use sdl2::event::Event;
 use sdl2::render::{Texture, TextureCreator};
 use sdl2::ttf::Sdl2TtfContext;
 use sdl2::video::WindowContext;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 mod about_dialog;
@@ -55,6 +55,52 @@ fn expand_user_path(path: &str) -> PathBuf {
     std::env::var_os("HOME")
         .map(|home| PathBuf::from(home).join(relative))
         .unwrap_or_else(|| PathBuf::from(path))
+}
+
+fn startup_chart(
+    state: &mut state::State,
+    state_path: &Path,
+    chart_directory: &Path,
+    catalogue: &Catalogue,
+) -> PathBuf {
+    let saved_path = PathBuf::from(&state.map);
+    let saved_chart = catalogue.files().iter().find(|chart| {
+        if saved_path.is_absolute() {
+            return chart.path == saved_path;
+        }
+        chart.file_name == state.map
+            || chart.path == saved_path
+            || chart.path == chart_directory.join(&saved_path)
+            || chart.path.ends_with(&saved_path)
+    });
+    if let Some(chart) = saved_chart {
+        return chart.path.clone();
+    }
+
+    let Some(osm) = catalogue
+        .files()
+        .iter()
+        .find(|chart| chart.file_name == "OSM.mbtiles")
+    else {
+        return saved_path;
+    };
+
+    let previous = state.map.clone();
+    state.map = osm.path.to_string_lossy().into_owned();
+    crate::diagnostics::record(
+        "WARN",
+        format!(
+            "Carte sauvegardée absente ({previous}); utilisation de {}",
+            osm.path.display()
+        ),
+    );
+    if let Err(error) = state.save(state_path) {
+        crate::diagnostics::record(
+            "ERROR",
+            format!("Erreur sauvegarde état après remplacement de carte: {error}"),
+        );
+    }
+    osm.path.clone()
 }
 
 #[derive(Debug)]
@@ -269,10 +315,14 @@ impl<'ttf> Plotter<'ttf> {
             crate::diagnostics::record("INFO", line);
         }
 
-        let state = state::State::new(&files.state, config.charts.default.clone())
+        let mut state = state::State::new(&files.state, config.charts.default.clone())
             .map_err(anyhow::Error::msg)?;
+        let chart_path = startup_chart(&mut state, &files.state, &chart_directory, &catalogue);
+        let chart_path = chart_path
+            .to_str()
+            .ok_or_else(|| anyhow::Error::msg("Chemin de carte non UTF-8"))?;
         let renderer =
-            MBTilesRenderer::new(&state.map, state.zoom, width, height, &config.rendering)?;
+            MBTilesRenderer::new(&chart_path, state.zoom, width, height, &config.rendering)?;
 
         let topbar = topbar::Topbar::new(
             ttf_context,
@@ -980,6 +1030,91 @@ impl<'ttf> Plotter<'ttf> {
 mod tests {
     use super::session::valid_boat_position;
     use crate::boat::BoatState;
+
+    #[test]
+    fn missing_saved_chart_uses_osm_and_persists_the_fallback() {
+        use crate::mbtiles_renderer::test_support::{fixture_chart, unique_name};
+        use crate::{catalogue::Catalogue, state::State};
+
+        let dir = std::env::temp_dir().join(format!("plotter-startup-{}", unique_name()));
+        let chart_directory = dir.join("map");
+        std::fs::create_dir_all(&chart_directory).unwrap();
+        let osm = chart_directory.join("OSM.mbtiles");
+        std::fs::rename(fixture_chart(&[2]), &osm).unwrap();
+        let state_path = dir.join("state.json");
+        let catalogue = Catalogue::load(&chart_directory, &dir.join("charts.json"));
+        let mut state = State::new(&state_path, "missing.mbtiles".to_string()).unwrap();
+
+        let selected = super::startup_chart(&mut state, &state_path, &chart_directory, &catalogue);
+
+        assert_eq!(selected, osm);
+        assert_eq!(state.map, osm.to_string_lossy());
+        assert_eq!(State::load(&state_path).unwrap().map, osm.to_string_lossy());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn saved_chart_outside_catalogue_directory_uses_osm() {
+        use crate::mbtiles_renderer::test_support::{fixture_chart, unique_name};
+        use crate::{catalogue::Catalogue, state::State};
+
+        let dir = std::env::temp_dir().join(format!("plotter-startup-{}", unique_name()));
+        let chart_directory = dir.join("map");
+        std::fs::create_dir_all(&chart_directory).unwrap();
+        let osm = chart_directory.join("OSM.mbtiles");
+        std::fs::rename(fixture_chart(&[2]), &osm).unwrap();
+        let outside = dir.join("outside.mbtiles");
+        std::fs::rename(fixture_chart(&[2]), &outside).unwrap();
+        let state_path = dir.join("state.json");
+        let catalogue = Catalogue::load(&chart_directory, &dir.join("charts.json"));
+        let mut state = State::new(&state_path, outside.to_string_lossy().into_owned()).unwrap();
+
+        let selected = super::startup_chart(&mut state, &state_path, &chart_directory, &catalogue);
+
+        assert_eq!(selected, osm);
+        assert_eq!(state.map, osm.to_string_lossy());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn bare_saved_chart_name_resolves_in_catalogue() {
+        use crate::mbtiles_renderer::test_support::{fixture_chart, unique_name};
+        use crate::{catalogue::Catalogue, state::State};
+
+        let dir = std::env::temp_dir().join(format!("plotter-startup-{}", unique_name()));
+        let chart_directory = dir.join("map");
+        std::fs::create_dir_all(&chart_directory).unwrap();
+        let chart_path = chart_directory.join("coast.mbtiles");
+        std::fs::rename(fixture_chart(&[2]), &chart_path).unwrap();
+        let state_path = dir.join("state.json");
+        let catalogue = Catalogue::load(&chart_directory, &dir.join("charts.json"));
+        let mut state = State::new(&state_path, "coast.mbtiles".to_string()).unwrap();
+
+        let selected = super::startup_chart(&mut state, &state_path, &chart_directory, &catalogue);
+
+        assert_eq!(selected, chart_path);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn relative_saved_chart_path_resolves_in_catalogue() {
+        use crate::mbtiles_renderer::test_support::{fixture_chart, unique_name};
+        use crate::{catalogue::Catalogue, state::State};
+
+        let dir = std::env::temp_dir().join(format!("plotter-startup-{}", unique_name()));
+        let chart_directory = dir.join("map");
+        std::fs::create_dir_all(&chart_directory).unwrap();
+        let chart_path = chart_directory.join("coast.mbtiles");
+        std::fs::rename(fixture_chart(&[2]), &chart_path).unwrap();
+        let state_path = dir.join("state.json");
+        let catalogue = Catalogue::load(&chart_directory, &dir.join("charts.json"));
+        let mut state = State::new(&state_path, "map/coast.mbtiles".to_string()).unwrap();
+
+        let selected = super::startup_chart(&mut state, &state_path, &chart_directory, &catalogue);
+
+        assert_eq!(selected, chart_path);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     /// The real `Plotter` on SDL's dummy video driver (no display needed),
     /// every file in a temp directory. One test, because SDL is set up
