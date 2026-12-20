@@ -162,7 +162,7 @@ impl<'ttf> NavigationPanel<'ttf> {
             Point::new(width.saturating_sub(12) as i32, depth_separator_y as i32),
         )?;
         let rose_top = depth_top + METRIC_HEIGHT + ROSE_TOP_GAP;
-        draw_wind_rose_static(canvas, &self.font, width)?;
+        draw_wind_rose_static(canvas, &self.font, width, rose_top)?;
         draw_wind_pointer(canvas, width, rose_top, boat.true_wind_angle)?;
         let metric_bottom = rose_top + rose_height(width);
         draw_metric(
@@ -315,13 +315,14 @@ fn draw_wind_rose_static(
     canvas: &mut WindowCanvas,
     font: &Font,
     panel_width: u32,
+    top: u32,
 ) -> Result<(), String> {
     let radius = rose_radius(panel_width);
     if radius < 20 {
         return Ok(());
     }
     let center_x = panel_width as i32 / 2;
-    let center_y = radius + 24;
+    let center_y = top as i32 + radius + 24;
     let Some((cx, cy)) = to_i16(center_x, center_y) else {
         return Ok(());
     };
