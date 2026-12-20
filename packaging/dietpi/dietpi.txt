@@ -22,7 +22,7 @@ AUTO_SETUP_AUTOSTART_TARGET_INDEX=0
 AUTO_SETUP_AUTOSTART_LOGIN_USER=dietpi
 AUTO_SETUP_SSH_SERVER_INDEX=-2
 
-AUTO_SETUP_APT_INSTALLS=ca-certificates curl libgbm1 libegl1 libegl-mesa0 libgl1-mesa-dri libsdl2-2.0-0 libsdl2-ttf-2.0-0 libsdl2-gfx-1.0-0
+AUTO_SETUP_APT_INSTALLS=ca-certificates curl udev libdrm2 libgbm1 libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri libinput10 libudev1 libsdl2-2.0-0 libsdl2-ttf-2.0-0 libsdl2-gfx-1.0-0
 AUTO_SETUP_CUSTOM_SCRIPT_EXEC=0
 
 CONFIG_SERIAL_CONSOLE_ENABLE=0
