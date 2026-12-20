@@ -1,5 +1,5 @@
 Package: sdl2-plotter
-Version: 0.2.34
+Version: 0.2.35
 Section: misc
 Priority: optional
 Architecture: arm64
