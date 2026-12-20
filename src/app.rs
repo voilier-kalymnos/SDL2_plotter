@@ -322,7 +322,7 @@ impl<'ttf> Plotter<'ttf> {
             .to_str()
             .ok_or_else(|| anyhow::Error::msg("Chemin de carte non UTF-8"))?;
         let renderer =
-            MBTilesRenderer::new(&chart_path, state.zoom, width, height, &config.rendering)?;
+            MBTilesRenderer::new(chart_path, state.zoom, width, height, &config.rendering)?;
 
         let topbar = topbar::Topbar::new(
             ttf_context,

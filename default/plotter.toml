@@ -41,7 +41,7 @@ default = "assets/OSM.mbtiles"
 
 [window]
 title = "SDL2 Plotter"
-fullscreen = false
+fullscreen = true
 width = 1600
 height = 800
 

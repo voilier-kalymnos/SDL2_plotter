@@ -97,7 +97,7 @@ sudo apt install build-essential pkg-config libssl-dev dpkg-dev \
   libsdl2-dev libsdl2-ttf-dev libsdl2-gfx-dev \
   libgbm-dev libegl1-mesa-dev
 ./packaging/build-deb.sh
-sudo apt install ./dist/sdl2-plotter_0.2.29_arm64.deb
+sudo apt install ./dist/sdl2-plotter_0.2.30_arm64.deb
 ```
 
 The package installs the application in `/opt/sdl2-plotter` and adds the
@@ -136,6 +136,16 @@ journalctl -u sdl2-plotter@dietpi.service -f
 The user must belong to the `video`, `render` and `input` groups. The service
 uses the user's home directory as its working directory, so charts and runtime
 files keep their normal relative paths.
+
+Add the groups manually before starting the service:
+
+```bash
+sudo usermod --append --groups video,render,input USER
+```
+
+Log out and log in again, or reboot, before testing the application. The
+KMSDRM service always uses fullscreen, even if the desktop configuration uses
+windowed mode.
 
 On Linux, `App > Update...` checks the latest GitHub release and installs its
 `*_arm64.deb` asset with non-interactive `sudo apt`. The DietPi user must have
@@ -369,10 +379,13 @@ default `OSM.mbtiles` chart.
 ```toml
 [window]
 title = "KALYMNOS"
-fullscreen = false
+fullscreen = true
 width = 1600
 height = 800
 ```
+
+Set `fullscreen = false` for a windowed desktop session. The KMSDRM service
+always uses fullscreen.
 
 ### Plugins
 

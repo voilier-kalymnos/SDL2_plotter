@@ -92,6 +92,10 @@ async fn run() -> anyhow::Result<bool> {
         crate::geo_data::atomic_write(setup_marker, b"completed\n")?;
         config = setup_config;
     }
+    force_kmsdrm_fullscreen(
+        &mut config,
+        std::env::var("SDL_VIDEODRIVER").ok().as_deref(),
+    );
     diagnostics::record("INFO", "SDL initialisé");
     let mut screen = screen::Screen::new(
         &sdl.ttf_context,
@@ -174,5 +178,37 @@ fn config_matches_package_default(path: &std::path::Path) -> bool {
     match (std::fs::read(path), std::fs::read(snapshot)) {
         (Ok(config), Ok(snapshot)) => config == snapshot,
         _ => false,
+    }
+}
+
+fn force_kmsdrm_fullscreen(config: &mut config::AppConfig, video_driver: Option<&str>) {
+    if video_driver.is_some_and(|driver| driver.eq_ignore_ascii_case("kmsdrm")) {
+        config.window.fullscreen = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::force_kmsdrm_fullscreen;
+    use crate::config::AppConfig;
+
+    #[test]
+    fn kmsdrm_always_uses_fullscreen() {
+        let mut config = AppConfig::default();
+        config.window.fullscreen = false;
+
+        force_kmsdrm_fullscreen(&mut config, Some("kmsdrm"));
+
+        assert!(config.window.fullscreen);
+    }
+
+    #[test]
+    fn desktop_driver_keeps_the_user_choice() {
+        let mut config = AppConfig::default();
+        config.window.fullscreen = false;
+
+        force_kmsdrm_fullscreen(&mut config, Some("x11"));
+
+        assert!(!config.window.fullscreen);
     }
 }
