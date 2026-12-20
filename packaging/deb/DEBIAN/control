@@ -1,10 +1,10 @@
 Package: sdl2-plotter
-Version: 0.1.2
+Version: 0.2.34
 Section: misc
 Priority: optional
 Architecture: arm64
 Maintainer: voilier-kalymnos
-Depends: libc6, libssl3, udev, libsdl2-2.0-0, libsdl2-ttf-2.0-0, libsdl2-gfx-1.0-0, libdrm2, libgbm1, libegl1, libegl-mesa0, libgles2, libgl1-mesa-dri, libinput10, libudev1
+Depends: libc6, libssl3, gpsd, udev, libsdl2-2.0-0, libsdl2-ttf-2.0-0, libsdl2-gfx-1.0-0, libdrm2, libgbm1, libegl1, libegl-mesa0, libgles2, libgl1-mesa-dri, libinput10, libudev1
 Description: SDL2 marine chart plotter
  SDL2 Plotter displays local MBTiles charts, boat data, AIS targets,
  routes, tracks and waypoints on a Raspberry Pi.

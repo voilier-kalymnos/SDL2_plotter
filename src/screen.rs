@@ -2,11 +2,12 @@ use crate::config::{AppearanceConfig, FontConfig, WindowConfig};
 use crate::overlay::{AisStyle, Category, Draw, Mark};
 use sdl2::gfx::primitives::DrawRenderer;
 use sdl2::mouse::{Cursor, SystemCursor};
-use sdl2::pixels::Color;
+use sdl2::pixels::{Color, PixelFormatEnum};
 use sdl2::rect::Point;
 use sdl2::rect::Rect;
 use sdl2::render::BlendMode;
 use sdl2::render::{Texture, TextureQuery, WindowCanvas};
+use sdl2::surface::Surface;
 use sdl2::EventPump;
 use sdl2::{
     ttf::{Font, Sdl2TtfContext},
@@ -167,16 +168,123 @@ impl<'ttf> Screen<'ttf> {
             },
             format!("Rendu SDL: {} (flags {:#x})", renderer.name, renderer.flags),
         );
-        let cursor = |shape| match Cursor::from_system(shape) {
-            Ok(cursor) => Some(cursor),
-            Err(error) => {
-                crate::diagnostics::record(
-                    "WARN",
-                    format!("Curseur {shape:?} indisponible, curseur par défaut: {error}"),
-                );
-                None
+        let supports_system_cursors = !video_subsystem
+            .current_video_driver()
+            .eq_ignore_ascii_case("kmsdrm");
+        let cursor = |shape| {
+            let result = if supports_system_cursors {
+                Cursor::from_system(shape)
+            } else {
+                bitmap_cursor(shape)
+            };
+            match result {
+                Ok(cursor) => Some(cursor),
+                Err(error) => {
+                    crate::diagnostics::record(
+                        "WARN",
+                        format!("Curseur {shape:?} indisponible, curseur par défaut: {error}"),
+                    );
+                    None
+                }
             }
         };
+        fn bitmap_cursor(shape: SystemCursor) -> Result<Cursor, String> {
+            const ARROW: &[&str] = &[
+                "##..............",
+                "#++#............",
+                "#+++#+..........",
+                "#++++++#........",
+                "#+++++++#.......",
+                "#++++++++#......",
+                "#+++++++++#.....",
+                "#++++#+++++#....",
+                "#+++#.++++++#...",
+                "#++..#..+++++#..",
+                "#.....#...++++#.",
+                "......#....++++#",
+                ".......#...++++#",
+                "........#..+++..",
+                ".........#..+...",
+                "..........##....",
+            ];
+            const CROSS: &[&str] = &[
+                ".......##.......",
+                ".......##.......",
+                ".......##.......",
+                ".......##.......",
+                ".......##.......",
+                ".......##.......",
+                "##.....##.....##",
+                "################",
+                "################",
+                "##.....##.....##",
+                ".......##.......",
+                ".......##.......",
+                ".......##.......",
+                ".......##.......",
+                ".......##.......",
+                ".......##.......",
+            ];
+            const MOVE: &[&str] = &[
+                ".......##.......",
+                "......####......",
+                ".....######.....",
+                ".......##.......",
+                ".......##.......",
+                "##.....##.....##",
+                "####...##...####",
+                "################",
+                "################",
+                "####...##...####",
+                "##.....##.....##",
+                ".......##.......",
+                ".......##.......",
+                ".....######.....",
+                "......####......",
+                ".......##.......",
+            ];
+            const HAND: &[&str] = &[
+                ".....##.........",
+                ".....##.........",
+                "....###.........",
+                "....###.........",
+                "....###.........",
+                "....###.........",
+                "..#######.......",
+                ".#########......",
+                ".#########......",
+                ".#########......",
+                "..########.....",
+                "...#######.....",
+                "...#######.....",
+                "....#####......",
+                ".....###.......",
+                "................",
+            ];
+            let (pattern, hot_x, hot_y) = match shape {
+                SystemCursor::Arrow => (ARROW, 0, 0),
+                SystemCursor::Crosshair => (CROSS, 8, 8),
+                SystemCursor::SizeAll => (MOVE, 8, 8),
+                SystemCursor::Hand => (HAND, 5, 1),
+                _ => (ARROW, 0, 0),
+            };
+            let mut surface = Surface::new(16, 16, PixelFormatEnum::RGBA32)?;
+            let pitch = surface.pitch() as usize;
+            surface.with_lock_mut(|pixels| {
+                for (y, row) in pattern.iter().enumerate() {
+                    for (x, pixel) in row.bytes().enumerate() {
+                        let offset = y * pitch + x * 4;
+                        let color = match pixel {
+                            b'#' => [0, 0, 0, 255],
+                            b'+' => [255, 255, 255, 255],
+                            _ => [0, 0, 0, 0],
+                        };
+                        pixels[offset..offset + 4].copy_from_slice(&color);
+                    }
+                }
+            });
+            Cursor::from_surface(surface, hot_x, hot_y)
+        }
         let cursor_hand = cursor(SystemCursor::Hand);
         let cursor_cross = cursor(SystemCursor::Crosshair);
         let cursor_arrow = cursor(SystemCursor::Arrow);

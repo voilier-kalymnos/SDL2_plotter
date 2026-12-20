@@ -1,7 +1,7 @@
 use sdl2::gfx::primitives::DrawRenderer;
 use sdl2::pixels::Color;
 use sdl2::rect::{Point, Rect};
-use sdl2::render::{Texture, WindowCanvas};
+use sdl2::render::WindowCanvas;
 use sdl2::ttf::{Font, Sdl2TtfContext};
 use std::f64::consts::TAU;
 
@@ -25,8 +25,6 @@ const ROSE_INNER_RADIUS_RATIO: f32 = 0.85;
 pub(crate) struct NavigationPanel<'ttf> {
     font: Font<'ttf, 'static>,
     value_font: Font<'ttf, 'static>,
-    rose_texture: Option<Texture>,
-    rose_width: u32,
     source_name: String,
 }
 
@@ -34,20 +32,17 @@ impl<'ttf> NavigationPanel<'ttf> {
     pub(crate) fn new(
         ttf_context: &'ttf Sdl2TtfContext,
         fonts: &FontConfig,
-        panel_width: u32,
+        _panel_width: u32,
         source: &InputSource,
     ) -> Result<Self, String> {
-        let mut panel = Self {
+        let panel = Self {
             font: ttf_context.load_font(&fonts.file, fonts.ui_size)?,
             value_font: ttf_context.load_font(
                 BOLD_FONT_FILE,
                 fonts.ui_size.saturating_mul(VALUE_FONT_SCALE),
             )?,
-            rose_texture: None,
-            rose_width: 0,
             source_name: source_label(source).to_string(),
         };
-        panel.rose_width = panel_width;
         Ok(panel)
     }
 
@@ -167,14 +162,7 @@ impl<'ttf> NavigationPanel<'ttf> {
             Point::new(width.saturating_sub(12) as i32, depth_separator_y as i32),
         )?;
         let rose_top = depth_top + METRIC_HEIGHT + ROSE_TOP_GAP;
-        self.rebuild_rose(canvas, width)?;
-        if let Some(texture) = &self.rose_texture {
-            canvas.copy(
-                texture,
-                None,
-                Some(Rect::new(0, rose_top as i32, width, rose_height(width))),
-            )?;
-        }
+        draw_wind_rose_static(canvas, &self.font, width)?;
         draw_wind_pointer(canvas, width, rose_top, boat.true_wind_angle)?;
         let metric_bottom = rose_top + rose_height(width);
         draw_metric(
@@ -214,43 +202,6 @@ impl<'ttf> NavigationPanel<'ttf> {
             wind_separator_y + 10,
             width,
         )?;
-        Ok(())
-    }
-
-    fn rebuild_rose(&mut self, canvas: &mut WindowCanvas, panel_width: u32) -> Result<(), String> {
-        if self.rose_texture.is_some() && self.rose_width == panel_width {
-            return Ok(());
-        }
-        let radius = rose_radius(panel_width);
-        if radius < 20 {
-            self.rose_texture = None;
-            self.rose_width = panel_width;
-            return Ok(());
-        }
-        let texture_creator = canvas.texture_creator();
-        let mut texture = texture_creator
-            .create_texture_target(
-                sdl2::pixels::PixelFormatEnum::RGBA8888,
-                panel_width,
-                rose_height(panel_width),
-            )
-            .map_err(|error| error.to_string())?;
-        texture.set_blend_mode(sdl2::render::BlendMode::Blend);
-        let mut draw_error = None;
-        canvas
-            .with_texture_canvas(&mut texture, |canvas| {
-                canvas.set_draw_color(Color::RGBA(0, 0, 0, 0));
-                canvas.clear();
-                if let Err(error) = draw_wind_rose_static(canvas, &self.font, panel_width) {
-                    draw_error = Some(error);
-                }
-            })
-            .map_err(|error| error.to_string())?;
-        if let Some(error) = draw_error {
-            return Err(error);
-        }
-        self.rose_texture = Some(texture);
-        self.rose_width = panel_width;
         Ok(())
     }
 }
