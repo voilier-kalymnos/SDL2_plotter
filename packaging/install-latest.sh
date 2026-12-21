@@ -16,8 +16,7 @@ set -eu
 #      sudo ~/install-latest.sh
 #
 # The script uses the terminal user's account through SUDO_USER. It downloads
-# the latest arm64 release, installs it, enables the KMSDRM service and reboots.
-# To test without rebooting, use: sudo PLOTTER_NO_REBOOT=1 ~/install-latest.sh
+# the latest arm64 release, installs it and starts the KMSDRM service.
 
 readonly REPOSITORY="voilier-kalymnos/SDL2_plotter"
 readonly DOWNLOAD_PATH="/tmp/sdl2-plotter-latest.deb"
@@ -81,14 +80,7 @@ install -d -o "$PLOTTER_USER" -g "$PLOTTER_USER" \
     "/home/$PLOTTER_USER/gpx"
 
 systemctl daemon-reload
-systemctl enable "sdl2-plotter@$PLOTTER_USER.service"
+systemctl enable --now "sdl2-plotter@$PLOTTER_USER.service"
 
 rm -f "$DOWNLOAD_PATH"
 log "Installation complete"
-
-if [ "${PLOTTER_NO_REBOOT:-0}" = "1" ]; then
-    log "Reboot skipped because PLOTTER_NO_REBOOT=1"
-else
-    log "Rebooting"
-    systemctl reboot
-fi

@@ -117,9 +117,8 @@ curl --fail --location \
 
 The installer uses the terminal user's account through `sudo`. You can pass a
 user name as an argument when needed: `| sudo sh -s -- pi`. The installer
-downloads the latest package, installs its dependencies, enables the KMSDRM
-service and reboots the Raspberry Pi. Use `PLOTTER_NO_REBOOT=1` to skip the
-reboot during a test.
+downloads the latest package, installs its dependencies, enables and starts
+the KMSDRM service.
 
 Run the application from the graphical Raspberry Pi OS session:
 
