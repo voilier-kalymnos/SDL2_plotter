@@ -107,6 +107,19 @@ package builder requires that chart file, or accepts another file through
 `PLOTTER_DEFAULT_CHART=/path/to/chart.mbtiles`. Additional charts can be
 copied into `$HOME/map`.
 
+To install the latest arm64 release on a new Raspberry Pi OS Lite system:
+
+```bash
+curl --fail --location \
+  https://raw.githubusercontent.com/voilier-kalymnos/SDL2_plotter/main/packaging/install-latest.sh \
+  | sudo sh -s -- pi
+```
+
+Replace `pi` with the Linux user that owns the plotter files. The installer
+downloads the latest package, installs its dependencies, enables the KMSDRM
+service and reboots the Raspberry Pi. Use `PLOTTER_NO_REBOOT=1` to skip the
+reboot during a test.
+
 Run the application from the graphical Raspberry Pi OS session:
 
 ```bash
