@@ -1,6 +1,24 @@
 #!/bin/sh
 set -eu
 
+# Fresh Raspberry Pi OS Lite installation:
+#
+# 1. Log in to the Raspberry Pi with the user that will run SDL2 Plotter.
+# 2. Copy this script to the home directory, or download it:
+#
+#      curl --fail --location \
+#        -o ~/install-latest.sh \
+#        https://raw.githubusercontent.com/voilier-kalymnos/SDL2_plotter/main/packaging/install-latest.sh
+#
+# 3. Make it executable and run it with sudo:
+#
+#      chmod +x ~/install-latest.sh
+#      sudo ~/install-latest.sh
+#
+# The script uses the terminal user's account through SUDO_USER. It downloads
+# the latest arm64 release, installs it, enables the KMSDRM service and reboots.
+# To test without rebooting, use: sudo PLOTTER_NO_REBOOT=1 ~/install-latest.sh
+
 readonly REPOSITORY="voilier-kalymnos/SDL2_plotter"
 readonly DOWNLOAD_PATH="/tmp/sdl2-plotter-latest.deb"
 readonly PLOTTER_USER="${1:-${PLOTTER_USER:-${SUDO_USER:-}}}"
