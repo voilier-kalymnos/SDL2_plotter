@@ -68,8 +68,11 @@
       const panelWidth = Math.floor(point.width * 0.20);
       const gap = 6;
       const buttonHeight = 80;
+      const topbarHeight = 32;
+      const titleHeight = 42;
+      const controlsTop = 36 + 80 + 10;
       const half = Math.floor((panelWidth - 3 * gap) / 2);
-      const firstY = 32 + 42 + 78;
+      const firstY = topbarHeight + titleHeight + controlsTop;
       const gridCommand = (startY, commands) => {
         for (let index = 0; index < commands.length; index += 1) {
           const row = Math.floor(index / 2);
