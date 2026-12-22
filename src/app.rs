@@ -30,6 +30,7 @@ mod photo_button;
 mod render;
 mod session;
 mod tools;
+mod usb_import;
 
 pub(crate) use crate::action::AppAction;
 
@@ -41,6 +42,7 @@ use gesture::GestureRecognizer;
 use import_dialog::{ImportDialog, ImportKind};
 use session::Session;
 use tools::Target;
+use usb_import::{Dialog as UsbImportDialog, Worker as UsbImportWorker};
 
 /// What the user decided about each chart file; see `catalogue`.
 const LONG_CLICK: Duration = Duration::from_millis(500);
@@ -147,6 +149,10 @@ pub(crate) struct Plotter<'ttf> {
     nmea_output: Option<crate::plugins::nmea_output::NmeaOutput>,
     last_nmea_apb: Option<Instant>,
     chart_manager: chart_manager::ChartManager<'ttf>,
+    usb_import_dialog: UsbImportDialog<'ttf>,
+    usb_import_worker: UsbImportWorker,
+    chart_directory: PathBuf,
+    chart_settings: PathBuf,
     bottom_controls: bottom_controls::BottomControlsView<'ttf>,
     /// The details window of the AIS target tapped.
     ais_info: ais_info::AisInfoView<'ttf>,
@@ -368,6 +374,9 @@ impl<'ttf> Plotter<'ttf> {
         let chart_manager =
             chart_manager::ChartManager::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
+        let usb_import_dialog = UsbImportDialog::new(ttf_context, width, height, &config.fonts)
+            .map_err(anyhow::Error::msg)?;
+        let usb_import_worker = UsbImportWorker::new();
         let bottom_controls =
             bottom_controls::BottomControlsView::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
@@ -436,6 +445,10 @@ impl<'ttf> Plotter<'ttf> {
             nmea_output,
             last_nmea_apb: None,
             chart_manager,
+            usb_import_dialog,
+            usb_import_worker,
+            chart_directory,
+            chart_settings: files.chart_settings,
             bottom_controls,
             ais_info,
             #[cfg(target_os = "linux")]
@@ -515,6 +528,7 @@ impl<'ttf> Plotter<'ttf> {
         self.export_dialog.resize(width, height);
         self.import_dialog.resize(width, height);
         self.chart_manager.resize(width, height);
+        self.usb_import_dialog.resize(width, height);
         self.bottom_controls.resize(width, height);
         self.ais_info.resize(height);
         #[cfg(target_os = "linux")]
@@ -741,6 +755,32 @@ impl<'ttf> Plotter<'ttf> {
             self.dirty = true;
         }
         if self.export_dialog.tick(now) {
+            self.dirty = true;
+        }
+        while let Ok(response) = self.usb_import_worker.responses().try_recv() {
+            match response {
+                usb_import::Response::Scanned(files) => {
+                    self.usb_import_dialog.set_files(files);
+                }
+                usb_import::Response::Imported(result) => match result {
+                    Ok((path, catalogue)) => {
+                        self.session.catalogue = catalogue;
+                        self.session.sync_view();
+                        self.usb_import_dialog.close();
+                        crate::diagnostics::record(
+                            "INFO",
+                            format!("Carte importée: {}", path.display()),
+                        );
+                    }
+                    Err(error) => {
+                        crate::diagnostics::record(
+                            "ERROR",
+                            format!("Import USB impossible: {error}"),
+                        );
+                        self.usb_import_dialog.set_error(error);
+                    }
+                },
+            }
             self.dirty = true;
         }
         self.sound_collision_alarm(now);

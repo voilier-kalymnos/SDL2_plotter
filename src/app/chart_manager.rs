@@ -23,6 +23,7 @@ const ROWS_TOP: u32 = HEADER_HEIGHT + COLUMN_HEADER_HEIGHT;
 const FOOTER_HEIGHT: u32 = 36;
 const ROW_HEIGHT: u32 = 44;
 const BUTTON_WIDTH: u32 = 100;
+const IMPORT_BUTTON_WIDTH: u32 = 150;
 const MARGIN: i32 = 10;
 const MIN_NAME_WIDTH: u32 = 120;
 /// Fixed column widths; the name column takes the rest.
@@ -130,6 +131,7 @@ pub(super) fn kind_tap(catalogue: &Catalogue, file: &str, waiting: Option<&str>)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Hit {
     Close,
+    ImportUsb,
     ToggleLock,
     PreviousPage,
     NextPage,
@@ -201,6 +203,16 @@ impl Layout {
         self.button(1)
     }
 
+    pub fn import_button(&self) -> Rect {
+        let previous = self.previous_button();
+        Rect::new(
+            previous.x() - MARGIN - IMPORT_BUTTON_WIDTH as i32,
+            previous.y(),
+            IMPORT_BUTTON_WIDTH,
+            previous.height(),
+        )
+    }
+
     pub fn next_button(&self) -> Rect {
         self.button(2)
     }
@@ -218,6 +230,9 @@ impl Layout {
         }
         if self.lock_button().contains_point(point) {
             return Some(Hit::ToggleLock);
+        }
+        if self.import_button().contains_point(point) {
+            return Some(Hit::ImportUsb);
         }
         if self.next_button().contains_point(point) {
             return Some(Hit::NextPage);
@@ -397,7 +412,7 @@ impl<'ttf> ChartManager<'ttf> {
                 Color::BLACK,
             ),
         };
-        let title_width = self.layout.previous_button().left() - MARGIN * 3;
+        let title_width = self.layout.import_button().left() - MARGIN * 3;
         text(
             canvas,
             &title,
@@ -428,6 +443,7 @@ impl<'ttf> ChartManager<'ttf> {
             text(canvas, header(cell), inset, align, LINE);
         }
         for (rect, label) in [
+            (self.layout.import_button(), "Import from USB"),
             (self.layout.previous_button(), "Previous"),
             (self.layout.next_button(), "Next"),
             (

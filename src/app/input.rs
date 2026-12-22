@@ -16,6 +16,7 @@ use super::export_dialog::ExportDialogResult;
 use super::gesture::Gesture;
 use super::import_dialog::ImportDialogResult;
 use super::tools::{ClickRequest, Target};
+use super::usb_import::DialogResult as UsbImportDialogResult;
 use super::{AppAction, Mouse, Plotter};
 use crate::screen::Screen;
 use crate::Mode;
@@ -83,6 +84,11 @@ impl Plotter<'_> {
         let rows = self.session.catalogue.files().len();
         let (index, cell) = match hit {
             Hit::Close => return self.close_chart_manager(),
+            Hit::ImportUsb => {
+                self.usb_import_dialog.open();
+                self.usb_import_worker.scan();
+                return;
+            }
             Hit::ToggleLock => {
                 self.execute_action(AppAction::ToggleLock);
                 return;
@@ -206,10 +212,14 @@ impl Plotter<'_> {
     ) -> Result<(), String> {
         if let Event::Quit { .. } = event {
             // Falls through to the normal handling below.
+        } else if self.usb_import_dialog.is_open() {
+            self.handle_usb_import_event(&event);
+            return Ok(());
         } else if self.chart_manager.is_open() {
             self.handle_chart_manager_event(&event);
             return Ok(());
         }
+
         #[cfg(target_os = "linux")]
         if self.update.is_open() {
             if self.update.handle_event(&event) {
@@ -498,6 +508,46 @@ impl Plotter<'_> {
             _ => {}
         }
         Ok(())
+    }
+
+    fn handle_usb_import_event(&mut self, event: &Event) {
+        match event {
+            Event::KeyDown {
+                keycode: Some(keycode),
+                repeat: false,
+                ..
+            } => match self.usb_import_dialog.key(*keycode) {
+                Some(UsbImportDialogResult::Cancel) => self.usb_import_dialog.close(),
+                Some(UsbImportDialogResult::Submit) => self.submit_usb_import(),
+                None => {}
+            },
+            Event::MouseButtonUp {
+                mouse_btn: sdl2::mouse::MouseButton::Left,
+                x,
+                y,
+                ..
+            } => match self.usb_import_dialog.handle_click(*x, *y) {
+                Some(UsbImportDialogResult::Cancel) => self.usb_import_dialog.close(),
+                Some(UsbImportDialogResult::Submit) => self.submit_usb_import(),
+                None => {}
+            },
+            _ => {}
+        }
+        self.dirty = true;
+    }
+
+    fn submit_usb_import(&mut self) {
+        let Some(source) = self.usb_import_dialog.selected_path() else {
+            self.usb_import_dialog
+                .set_error("Select an MBTiles chart".to_string());
+            return;
+        };
+        self.usb_import_worker.copy(
+            source,
+            self.chart_directory.clone(),
+            self.chart_settings.clone(),
+        );
+        self.usb_import_dialog.begin_copy();
     }
 
     fn handle_mouse_down(&mut self, x: u32, y: u32, screen: &mut Screen<'_>) {

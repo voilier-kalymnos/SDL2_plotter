@@ -254,6 +254,11 @@ impl Plotter<'_> {
                 self.session.state.lock.is_some(),
             );
         }
+        if self.usb_import_dialog.is_open() {
+            self.usb_import_dialog
+                .show(&mut screen.canvas)
+                .map_err(anyhow::Error::msg)?;
+        }
         if self.about_dialog.is_open() {
             self.about_dialog
                 .show(&mut screen.canvas)
