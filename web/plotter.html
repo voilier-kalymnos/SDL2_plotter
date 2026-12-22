@@ -48,11 +48,16 @@
       const centreY = point.height - statusBar - margin - size;
       const photoY = centreY - gap - size;
       const navigationY = photoY - gap - size;
+      const pypilotY = navigationY - gap - size;
+      const previousY = pypilotY - gap - size;
+      const nextY = previousY - gap - size;
       const buttons = [
         ["centre", centreY],
         ["photo", photoY],
         ["navigation", navigationY],
-        ["pypilot", navigationY - gap - size]
+        ["pypilot", pypilotY],
+        ["next", previousY],
+        ["previous", nextY]
       ];
       return buttons.find(([_, y]) =>
         point.x >= x && point.x < x + size && point.y >= y && point.y < y + size

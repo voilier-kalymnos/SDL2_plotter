@@ -29,6 +29,8 @@ pub(crate) enum RemoteButton {
     Centre,
     Navigation,
     Pypilot,
+    PreviousWaypoint,
+    NextWaypoint,
 }
 
 #[derive(Debug, Deserialize)]
@@ -63,6 +65,8 @@ fn parse_command(text: &str) -> Result<RemoteCommand, String> {
             Some("centre") => Ok(RemoteCommand::Button(RemoteButton::Centre)),
             Some("navigation") => Ok(RemoteCommand::Button(RemoteButton::Navigation)),
             Some("pypilot") => Ok(RemoteCommand::Button(RemoteButton::Pypilot)),
+            Some("previous") => Ok(RemoteCommand::Button(RemoteButton::PreviousWaypoint)),
+            Some("next") => Ok(RemoteCommand::Button(RemoteButton::NextWaypoint)),
             _ => Err("bouton invalide".to_string()),
         },
         "pypilot" => match command.command.as_deref() {
@@ -415,6 +419,14 @@ mod tests {
         assert_eq!(
             parse_command(r#"{"action":"button","button":"navigation"}"#),
             Ok(RemoteCommand::Button(RemoteButton::Navigation))
+        );
+        assert_eq!(
+            parse_command(r#"{"action":"button","button":"previous"}"#),
+            Ok(RemoteCommand::Button(RemoteButton::PreviousWaypoint))
+        );
+        assert_eq!(
+            parse_command(r#"{"action":"button","button":"next"}"#),
+            Ok(RemoteCommand::Button(RemoteButton::NextWaypoint))
         );
         assert!(parse_command(r#"{"action":"button","button":"unknown"}"#).is_err());
         assert_eq!(

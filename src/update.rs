@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 const RELEASES_API: &str =
     "https://api.github.com/repos/voilier-kalymnos/SDL2_plotter/releases/latest";
 const PANEL_WIDTH: u32 = 560;
-const PANEL_HEIGHT: u32 = 260;
+const PANEL_HEIGHT: u32 = 300;
 const BUTTON_WIDTH: u32 = 130;
 const BUTTON_HEIGHT: u32 = 38;
 
@@ -244,10 +244,22 @@ impl<'ttf> UpdateDialog<'ttf> {
         draw_text(
             canvas,
             &self.font,
-            "Mise à jour SDL2 Plotter",
+            concat!(
+                "SDL2 Plotter - Update (version ",
+                env!("CARGO_PKG_VERSION"),
+                ")"
+            ),
             Rect::new(panel.x, panel.y + 20, panel.width(), 30),
             TextAlign::Centered,
             Color::WHITE,
+        )?;
+        draw_text(
+            canvas,
+            &self.font,
+            "github.com/voilier-kalymnos/SDL2_plotter",
+            Rect::new(panel.x + 16, panel.y + 55, panel.width() - 32, 24),
+            TextAlign::Centered,
+            Color::RGB(180, 205, 235),
         )?;
         let message = match &self.state {
             State::Checking => "Recherche d'une nouvelle version...",
@@ -264,7 +276,7 @@ impl<'ttf> UpdateDialog<'ttf> {
             canvas,
             &self.font,
             message,
-            Rect::new(panel.x + 20, panel.y + 75, panel.width() - 40, 48),
+            Rect::new(panel.x + 20, panel.y + 88, panel.width() - 40, 48),
             TextAlign::Centered,
             Color::RGB(235, 235, 235),
         )?;
@@ -289,7 +301,7 @@ impl<'ttf> UpdateDialog<'ttf> {
             canvas,
             &self.font,
             &format!("Version {} disponible", release.version),
-            Rect::new(panel.x + 20, panel.y + 75, panel.width() - 40, 32),
+            Rect::new(panel.x + 20, panel.y + 88, panel.width() - 40, 32),
             TextAlign::Centered,
             Color::RGB(235, 235, 235),
         )?;

@@ -55,12 +55,10 @@ impl MenuBar {
         let mut app_entries = vec![
             entry("Chart manager...", AppAction::OpenChartManager),
             entry("Settings...", AppAction::OpenSetup),
-            entry("About", AppAction::About),
             entry("Help", AppAction::Help),
             entry("Hide : Ctrl+W", AppAction::MinimizeWindow),
             entry("Exit", AppAction::Quit),
         ];
-        #[cfg(target_os = "linux")]
         app_entries.insert(2, entry("Update...", AppAction::Update));
         let mut menus = vec![
             Menu {
@@ -358,20 +356,20 @@ mod tests {
     }
 
     #[test]
-    fn app_menu_opens_the_about_dialog() {
+    fn app_menu_opens_the_update_entry() {
         let mut bar = bar();
         bar.event(10, 10);
-        let about_index = bar.menus[0]
+        let update_index = bar.menus[0]
             .entries
             .iter()
-            .position(|entry| entry.action == AppAction::About)
+            .position(|entry| entry.action == AppAction::Update)
             .unwrap();
         assert_eq!(
             bar.event(
                 10,
-                HEIGHT + about_index as u32 * ENTRY_HEIGHT + ENTRY_HEIGHT / 2
+                HEIGHT + update_index as u32 * ENTRY_HEIGHT + ENTRY_HEIGHT / 2
             ),
-            Some(AppAction::About)
+            Some(AppAction::Update)
         );
     }
 

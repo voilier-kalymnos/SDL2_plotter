@@ -607,6 +607,12 @@ impl<'ttf> Plotter<'ttf> {
                         crate::plugins::stream::RemoteButton::Pypilot => {
                             AppAction::TogglePypilotPanel
                         }
+                        crate::plugins::stream::RemoteButton::PreviousWaypoint => {
+                            AppAction::PreviousWaypoint
+                        }
+                        crate::plugins::stream::RemoteButton::NextWaypoint => {
+                            AppAction::NextWaypoint
+                        }
                     };
                     self.execute_action(action);
                 }
@@ -869,7 +875,10 @@ impl<'ttf> Plotter<'ttf> {
             self.send_nmea_apb(true);
         }
         #[cfg(not(target_os = "linux"))]
-        if action == AppAction::OpenSetup {
+        if action == AppAction::Update {
+            self.about_dialog.open();
+            self.topbar.close();
+        } else if action == AppAction::OpenSetup {
             self.setup_requested = true;
             self.topbar.close();
         } else if action == AppAction::About {
