@@ -33,6 +33,7 @@ const ROLE: u32 = 110;
 const ZOOMS: u32 = 100;
 const SHOWN: u32 = 110;
 const WHERE: u32 = 90;
+const DELETE: u32 = 100;
 
 const BACKGROUND: Color = Color::RGB(236, 240, 240);
 const ROW_SHADE: Color = Color::RGB(222, 228, 228);
@@ -61,9 +62,10 @@ pub(super) enum Cell {
     Zooms,
     Shown,
     Where,
+    Delete,
 }
 
-const CELLS: [(Cell, u32); 8] = [
+const CELLS: [(Cell, u32); 9] = [
     (Cell::Up, UP),
     (Cell::Down, DOWN),
     (Cell::Name, 0),
@@ -72,6 +74,7 @@ const CELLS: [(Cell, u32); 8] = [
     (Cell::Zooms, ZOOMS),
     (Cell::Shown, SHOWN),
     (Cell::Where, WHERE),
+    (Cell::Delete, DELETE),
 ];
 
 /// A column's name in the header row. Order spans both arrows, so the down
@@ -86,6 +89,7 @@ fn header(cell: Cell) -> &'static str {
         Cell::Zooms => "Zooms",
         Cell::Shown => "Visible",
         Cell::Where => "Locate",
+        Cell::Delete => "Delete",
     }
 }
 
@@ -444,7 +448,7 @@ impl<'ttf> ChartManager<'ttf> {
             let row = self
                 .layout
                 .cell(slot, Cell::Up)
-                .union(self.layout.cell(slot, Cell::Where));
+                .union(self.layout.cell(slot, Cell::Delete));
             if slot % 2 == 1 {
                 canvas.set_draw_color(ROW_SHADE);
                 let _ = canvas.fill_rect(row);
@@ -476,6 +480,7 @@ impl<'ttf> ChartManager<'ttf> {
                     Color::BLACK,
                 ),
                 (Cell::Where, "Where".to_string(), Color::BLACK),
+                (Cell::Delete, "Delete".to_string(), SATELLITE),
             ];
             for (cell, label, colour) in cells {
                 let area = self.layout.cell(slot, cell);
@@ -553,6 +558,8 @@ mod tests {
             Some(Hit::Row(21, Cell::Where)),
             "paged"
         );
+        let (x, y) = centre(l.cell(1, Cell::Delete));
+        assert_eq!(l.hit(x, y, 0, 3), Some(Hit::Row(1, Cell::Delete)));
         let (x, y) = centre(l.cell(2, Cell::Name));
         assert_eq!(l.hit(x, y, 0, 2), None, "below the last row");
         assert_eq!(l.hit(5, 20, 0, 3), None, "the title");
@@ -566,7 +573,7 @@ mod tests {
         let headers: Vec<&str> = CELLS.iter().map(|(c, _)| header(*c)).collect();
         assert_eq!(
             headers,
-            vec!["Order", "", "Name", "Source", "Kind", "Zooms", "Visible", "Locate"]
+            vec!["Order", "", "Name", "Source", "Kind", "Zooms", "Visible", "Locate", "Delete",]
         );
     }
 

@@ -345,6 +345,60 @@ impl Catalogue {
         crate::geo_data::atomic_write(&self.settings, &json)
     }
 
+    /// Removes a present chart file and its catalogue settings.
+    ///
+    /// The caller must release any open renderer handles before calling this
+    /// method, which also keeps the settings write atomic.
+    pub fn delete_file(&mut self, file: &str) -> std::io::Result<()> {
+        let Some(chart) = self.files.iter().find(|chart| chart.file_name == file) else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "chart is not in the catalogue",
+            ));
+        };
+        let path = chart.path.clone();
+        std::fs::remove_file(&path)?;
+
+        let files = std::mem::take(&mut self.files);
+        let scans = std::mem::take(&mut self.scans);
+        let missing = std::mem::take(&mut self.missing);
+        let layers = std::mem::take(&mut self.layers);
+        self.files = files
+            .iter()
+            .filter(|chart| chart.file_name != file)
+            .cloned()
+            .collect();
+        self.scans = scans
+            .iter()
+            .filter(|(name, _)| name.as_str() != file)
+            .map(|(name, scan)| (name.clone(), scan.clone()))
+            .collect();
+        self.missing = missing
+            .iter()
+            .filter(|(name, _)| name.as_str() != file)
+            .map(|(name, settings)| (name.clone(), settings.clone()))
+            .collect();
+        self.layers = layers
+            .clone()
+            .into_iter()
+            .filter(|layer| {
+                self.files.iter().any(|chart| chart.layer == layer.name)
+                    || self
+                        .missing
+                        .values()
+                        .any(|settings| settings.layer == layer.name)
+            })
+            .collect();
+        if let Err(error) = self.save() {
+            self.files = files;
+            self.scans = scans;
+            self.missing = missing;
+            self.layers = layers;
+            return Err(error);
+        }
+        Ok(())
+    }
+
     /// One line per file for the startup log: what the catalogue decided.
     pub fn describe(&self) -> Vec<String> {
         self.files

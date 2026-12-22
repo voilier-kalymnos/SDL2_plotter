@@ -15,38 +15,41 @@ const BUTTON_GAP: i32 = 20;
 /// The prefix is the verb the dialog confirms; other verbs (Quit, Reset)
 /// are expected to join, so the names stay explicit.
 #[allow(clippy::enum_variant_names)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum ConfirmAction {
     ClearRoute,
     ClearTrack,
     ClearWaypoints,
     EngagePypilot(&'static str),
     DisengagePypilot,
+    DeleteChart(String),
 }
 
 impl ConfirmAction {
-    fn message(self) -> &'static str {
+    fn message(&self) -> String {
         match self {
-            Self::ClearRoute => "Do you want to clear the current route?",
-            Self::ClearTrack => "Do you want to clear the current track?",
-            Self::ClearWaypoints => "Do you want to clear all waypoints?",
-            Self::EngagePypilot(mode) => match mode {
-                "compass" => "Engage pypilot in compass mode?",
-                "gps" => "Engage pypilot in GPS mode?",
-                "wind" => "Engage pypilot in wind mode?",
-                "true wind" => "Engage pypilot in true wind mode?",
-                "nav" => "Engage pypilot in navigation mode?",
-                _ => "Engage pypilot?",
+            Self::ClearRoute => "Do you want to clear the current route?".to_string(),
+            Self::ClearTrack => "Do you want to clear the current track?".to_string(),
+            Self::ClearWaypoints => "Do you want to clear all waypoints?".to_string(),
+            Self::EngagePypilot(mode) => match *mode {
+                "compass" => "Engage pypilot in compass mode?".to_string(),
+                "gps" => "Engage pypilot in GPS mode?".to_string(),
+                "wind" => "Engage pypilot in wind mode?".to_string(),
+                "true wind" => "Engage pypilot in true wind mode?".to_string(),
+                "nav" => "Engage pypilot in navigation mode?".to_string(),
+                _ => "Engage pypilot?".to_string(),
             },
-            Self::DisengagePypilot => "Put pypilot in standby?",
+            Self::DisengagePypilot => "Put pypilot in standby?".to_string(),
+            Self::DeleteChart(file) => format!("Delete chart {file}?"),
         }
     }
 
-    fn confirm_label(self) -> &'static str {
+    fn confirm_label(&self) -> &'static str {
         match self {
             Self::ClearRoute | Self::ClearTrack | Self::ClearWaypoints => "Clear",
             Self::EngagePypilot(_) => "Engage",
             Self::DisengagePypilot => "Standby",
+            Self::DeleteChart(_) => "Delete",
         }
     }
 }
@@ -68,8 +71,8 @@ impl Confirmation {
         self.pending.is_some()
     }
 
-    pub fn pending(&self) -> Option<ConfirmAction> {
-        self.pending
+    pub fn pending(&self) -> Option<&ConfirmAction> {
+        self.pending.as_ref()
     }
 
     /// Closes the dialog; returns the action only when it was confirmed.
@@ -117,7 +120,7 @@ impl<'ttf> ConfirmDialog<'ttf> {
         }
     }
 
-    pub fn show(&self, canvas: &mut WindowCanvas, action: ConfirmAction) -> Result<(), String> {
+    pub fn show(&self, canvas: &mut WindowCanvas, action: &ConfirmAction) -> Result<(), String> {
         canvas.set_blend_mode(BlendMode::Blend);
         canvas.set_draw_color(Color::RGBA(0, 0, 0, 170));
         canvas.fill_rect(Rect::new(0, 0, self.screen_width, self.screen_height))?;
@@ -136,10 +139,11 @@ impl<'ttf> ConfirmDialog<'ttf> {
             TextAlign::Centered,
             Color::RGB(255, 255, 255),
         )?;
+        let message = self.message_that_fits(action, panel.width().saturating_sub(32))?;
         draw_text(
             canvas,
             &self.font,
-            action.message(),
+            &message,
             Rect::new(
                 panel.x + 16,
                 panel.y + 64,
@@ -175,6 +179,36 @@ impl<'ttf> ConfirmDialog<'ttf> {
         )?;
 
         Ok(())
+    }
+
+    fn message_that_fits(&self, action: &ConfirmAction, width: u32) -> Result<String, String> {
+        let message = action.message();
+        if self
+            .font
+            .size_of(&message)
+            .map_err(|error| error.to_string())?
+            .0
+            <= width
+        {
+            return Ok(message);
+        }
+
+        let suffix = "...";
+        let mut fitted = String::new();
+        for character in message.chars() {
+            let candidate = format!("{fitted}{character}{suffix}");
+            if self
+                .font
+                .size_of(&candidate)
+                .map_err(|error| error.to_string())?
+                .0
+                > width
+            {
+                break;
+            }
+            fitted.push(character);
+        }
+        Ok(format!("{fitted}{suffix}"))
     }
 
     fn panel(&self) -> Rect {

@@ -320,6 +320,34 @@ impl Session {
                     );
                 }
             }
+            ConfirmAction::DeleteChart(file) => {
+                if self.protected_chart(&file) {
+                    crate::diagnostics::record(
+                        "INFO",
+                        format!("Suppression refusée pour la carte protégée: {file}"),
+                    );
+                } else {
+                    self.renderer.set_fills(&[]);
+                    match self.catalogue.delete_file(&file) {
+                        Ok(()) => {
+                            crate::diagnostics::record("INFO", format!("Carte supprimée: {file}"));
+                            if self.state.layer.as_ref().is_some_and(|layer| {
+                                !self
+                                    .catalogue
+                                    .switchable_layers()
+                                    .iter()
+                                    .any(|candidate| &candidate.name == layer)
+                            }) {
+                                self.state.layer = None;
+                            }
+                        }
+                        Err(error) => crate::diagnostics::record(
+                            "ERROR",
+                            format!("Erreur suppression carte {file}: {error}"),
+                        ),
+                    }
+                }
+            }
             ConfirmAction::EngagePypilot(_) | ConfirmAction::DisengagePypilot => {}
         }
         self.sync_view();
@@ -793,6 +821,50 @@ mod tests {
         assert!(!fx.session.state.goto, "cannot navigate an empty route");
         let saved = crate::geo_data::read(&fx.dir.join("route.json")).unwrap();
         assert!(saved.is_empty(), "the empty route reached disk");
+        fx.finish();
+    }
+
+    #[test]
+    fn deleting_a_chart_waits_for_confirmation_and_removes_its_file_and_settings() {
+        let mut fx =
+            session_with_charts(&[("A_Navionics.mbtiles", &[2]), ("B_Navionics.mbtiles", &[2])]);
+        let path = fx.dir.join("charts/B_Navionics.mbtiles");
+        fx.session.request_delete_chart("B_Navionics.mbtiles");
+        assert_eq!(
+            fx.session.confirmation.pending(),
+            Some(&ConfirmAction::DeleteChart("B_Navionics.mbtiles".into()))
+        );
+        let action = fx.session.confirmation.resolve(true).unwrap();
+        fx.session.apply_confirmation(action);
+        assert!(!path.exists());
+        assert!(fx
+            .session
+            .catalogue
+            .files()
+            .iter()
+            .all(|chart| chart.file_name != "B_Navionics.mbtiles"));
+        let settings = std::fs::read_to_string(fx.dir.join("charts.json")).unwrap();
+        assert!(!settings.contains("B_Navionics.mbtiles"));
+        fx.finish();
+    }
+
+    #[test]
+    fn deleting_the_active_or_locked_chart_is_refused() {
+        let mut fx =
+            session_with_charts(&[("A_Navionics.mbtiles", &[2]), ("B_Navionics.mbtiles", &[2])]);
+        fx.session.request_delete_chart("A_Navionics.mbtiles");
+        assert!(
+            !fx.session.confirmation.is_open(),
+            "active chart is protected"
+        );
+
+        fx.session.state.lock = Some("B_Navionics.mbtiles".into());
+        fx.session.request_delete_chart("B_Navionics.mbtiles");
+        assert!(
+            !fx.session.confirmation.is_open(),
+            "locked chart is protected"
+        );
+        assert!(fx.dir.join("charts/B_Navionics.mbtiles").exists());
         fx.finish();
     }
 

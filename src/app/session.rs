@@ -6,7 +6,7 @@
 //! one `Session` plus the SDL widgets and channels around it.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::confirm_dialog::Confirmation;
@@ -191,6 +191,46 @@ impl Session {
         if self.state.follow && valid_boat_position(&boat) {
             self.state.position = Some((boat.longitude, boat.latitude));
         }
+    }
+
+    pub(super) fn request_delete_chart(&mut self, file: &str) {
+        if self
+            .catalogue
+            .files()
+            .iter()
+            .all(|chart| chart.file_name != file)
+        {
+            crate::diagnostics::record("WARN", format!("Carte absente du catalogue: {file}"));
+            return;
+        }
+        if self.protected_chart(file) {
+            crate::diagnostics::record(
+                "INFO",
+                format!("Suppression refusée pour la carte protégée: {file}"),
+            );
+            return;
+        }
+        self.confirmation
+            .request(super::confirm_dialog::ConfirmAction::DeleteChart(
+                file.to_string(),
+            ));
+    }
+
+    pub(super) fn protected_chart(&self, file: &str) -> bool {
+        let Some(chart) = self
+            .catalogue
+            .files()
+            .iter()
+            .find(|chart| chart.file_name == file)
+        else {
+            return true;
+        };
+        let path = chart.path.to_string_lossy();
+        self.renderer.path() == path
+            || self.state.lock.as_deref() == Some(file)
+            || chart.file_name == self.default_chart
+            || chart.path == Path::new(&self.default_chart)
+            || chart.path.ends_with(&self.default_chart)
     }
 
     /// Advances the selected waypoint when the boat enters its arrival radius.

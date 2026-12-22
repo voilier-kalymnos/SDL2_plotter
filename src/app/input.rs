@@ -119,6 +119,11 @@ impl Plotter<'_> {
                 self.session.locate_chart(&name);
                 return;
             }
+            Cell::Delete => {
+                self.close_chart_manager();
+                self.session.request_delete_chart(&name);
+                return;
+            }
         };
         self.session.edit_chart(&name, edit);
     }
