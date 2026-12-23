@@ -599,6 +599,9 @@ impl<'ttf> Plotter<'ttf> {
                 }
                 crate::plugins::stream::RemoteCommand::Button(button) => {
                     let action = match button {
+                        crate::plugins::stream::RemoteButton::Orientation => {
+                            AppAction::CycleOrientation
+                        }
                         crate::plugins::stream::RemoteButton::Photo => AppAction::NextPhoto,
                         crate::plugins::stream::RemoteButton::Centre => AppAction::CentreOnBoat,
                         crate::plugins::stream::RemoteButton::Navigation => {

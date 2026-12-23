@@ -233,6 +233,16 @@ impl Session {
             || chart.path.ends_with(&self.default_chart)
     }
 
+    pub(super) fn orientation_label(&self) -> &'static str {
+        if self.state.heading_up {
+            "HDG"
+        } else if self.state.course_up {
+            "COG"
+        } else {
+            "N"
+        }
+    }
+
     /// Advances the selected waypoint when the boat enters its arrival radius.
     /// The last waypoint stops route navigation but does not touch pypilot.
     pub fn update_pilot_navigation(&mut self) {

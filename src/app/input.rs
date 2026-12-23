@@ -577,6 +577,7 @@ impl Plotter<'_> {
                     }
                 }
                 Some(Button::Photo) => self.execute_action(AppAction::NextPhoto),
+                Some(Button::Orientation) => self.execute_action(AppAction::CycleOrientation),
                 Some(Button::Navigation) => self.execute_action(AppAction::ToggleNavigationPanel),
                 Some(Button::Pypilot) => self.execute_action(AppAction::TogglePypilotPanel),
                 Some(Button::PreviousWaypoint) => self.execute_action(AppAction::PreviousWaypoint),

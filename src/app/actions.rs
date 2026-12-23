@@ -288,6 +288,16 @@ impl Session {
                 self.state.heading_up = true;
                 self.state.course_up = false;
             }
+            AppAction::CycleOrientation => {
+                if !self.state.course_up && !self.state.heading_up {
+                    self.state.course_up = true;
+                } else if self.state.course_up {
+                    self.state.course_up = false;
+                    self.state.heading_up = true;
+                } else {
+                    self.state.heading_up = false;
+                }
+            }
             AppAction::ToggleMagnetic if self.magnetic_plugin_enabled => {
                 self.state.magnetic = !self.state.magnetic
             }

@@ -21,6 +21,7 @@ const STATUS_BAR: i32 = 32;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Button {
+    Orientation,
     Photo,
     Centre,
     Navigation,
@@ -30,6 +31,7 @@ pub(super) enum Button {
 }
 
 pub(super) struct BottomControlsView<'ttf> {
+    font: sdl2::ttf::Font<'ttf, 'static>,
     photo: PhotoButtonView<'ttf>,
     centre: CentreButtonView,
     panels: PanelButtonsView,
@@ -45,6 +47,7 @@ impl<'ttf> BottomControlsView<'ttf> {
         fonts: &FontConfig,
     ) -> Result<Self, String> {
         Ok(Self {
+            font: ttf_context.load_font(&fonts.file, fonts.ui_size)?,
             photo: PhotoButtonView::new(ttf_context, width, height, fonts)?,
             centre: CentreButtonView::new(width, height),
             panels: PanelButtonsView::new(width, height),
@@ -64,6 +67,7 @@ impl<'ttf> BottomControlsView<'ttf> {
     pub(super) fn hit_test(&self, x: u32, y: u32, photo_enabled: bool) -> Option<Button> {
         let point = (x as i32, y as i32);
         [
+            (Button::Orientation, true),
             (Button::NextWaypoint, true),
             (Button::PreviousWaypoint, true),
             (Button::Centre, true),
@@ -97,6 +101,11 @@ impl<'ttf> BottomControlsView<'ttf> {
         }
         self.centre.show(canvas, session.centre_button())?;
         self.panels.show(canvas, session)?;
+        self.show_orientation_button(
+            canvas,
+            area(self.width, self.height, Button::Orientation),
+            session.orientation_label(),
+        )?;
         show_waypoint_button(
             canvas,
             area(self.width, self.height, Button::PreviousWaypoint),
@@ -109,6 +118,27 @@ impl<'ttf> BottomControlsView<'ttf> {
         )?;
         Ok(())
     }
+
+    fn show_orientation_button(
+        &self,
+        canvas: &mut WindowCanvas,
+        rect: Rect,
+        label: &str,
+    ) -> Result<(), String> {
+        canvas.set_blend_mode(sdl2::render::BlendMode::Blend);
+        canvas.set_draw_color(Color::RGBA(30, 30, 30, 190));
+        canvas.fill_rect(rect)?;
+        canvas.set_draw_color(Color::RGB(255, 255, 255));
+        canvas.draw_rect(rect)?;
+        crate::screen::draw_text(
+            canvas,
+            &self.font,
+            label,
+            rect,
+            crate::screen::TextAlign::Centered,
+            Color::WHITE,
+        )
+    }
 }
 
 pub(super) fn area(width: u32, height: u32, button: Button) -> Rect {
@@ -117,6 +147,7 @@ pub(super) fn area(width: u32, height: u32, button: Button) -> Rect {
     let navigation_y = photo_y - GAP - SIZE as i32;
     let pypilot_y = navigation_y - GAP - SIZE as i32;
     let y = match button {
+        Button::Orientation => pypilot_y - 3 * (GAP + SIZE as i32),
         Button::Centre => centre_y,
         Button::Photo => photo_y,
         Button::Navigation => navigation_y,
@@ -124,7 +155,8 @@ pub(super) fn area(width: u32, height: u32, button: Button) -> Rect {
         Button::NextWaypoint => pypilot_y - GAP - SIZE as i32,
         Button::PreviousWaypoint => pypilot_y - 2 * (GAP + SIZE as i32),
     };
-    Rect::new(width as i32 - MARGIN - SIZE as i32, y, SIZE, SIZE)
+    let x = width as i32 - MARGIN - SIZE as i32;
+    Rect::new(x, y, SIZE, SIZE)
 }
 
 fn show_waypoint_button(canvas: &mut WindowCanvas, rect: Rect, right: bool) -> Result<(), String> {
@@ -173,6 +205,7 @@ mod tests {
     #[test]
     fn controls_are_stacked_without_overlap() {
         let buttons = [
+            Button::Orientation,
             Button::Photo,
             Button::Centre,
             Button::Navigation,

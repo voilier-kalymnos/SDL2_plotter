@@ -51,16 +51,20 @@
       const pypilotY = navigationY - gap - size;
       const previousY = pypilotY - gap - size;
       const nextY = previousY - gap - size;
+      const orientationX = x;
+      const orientationY = pypilotY - 3 * (gap + size);
       const buttons = [
-        ["centre", centreY],
-        ["photo", photoY],
-        ["navigation", navigationY],
-        ["pypilot", pypilotY],
-        ["next", previousY],
-        ["previous", nextY]
+        ["orientation", orientationY, orientationX],
+        ["centre", centreY, x],
+        ["photo", photoY, x],
+        ["navigation", navigationY, x],
+        ["pypilot", pypilotY, x],
+        ["next", previousY, x],
+        ["previous", nextY, x]
       ];
-      return buttons.find(([_, y]) =>
-        point.x >= x && point.x < x + size && point.y >= y && point.y < y + size
+      return buttons.find(([_, y, buttonX]) =>
+        point.x >= buttonX && point.x < buttonX + size &&
+        point.y >= y && point.y < y + size
       )?.[0] || null;
     }
     function pypilotCommandAt(point) {
