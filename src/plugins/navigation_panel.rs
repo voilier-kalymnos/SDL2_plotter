@@ -12,6 +12,8 @@ use crate::screen::{draw_text, TextAlign};
 const PANEL_WIDTH_RATIO: f32 = 0.20;
 const BOTTOM_BAR_HEIGHT: u32 = 32;
 const TITLE_HEIGHT: u32 = 42;
+const POSITION_HEIGHT: u32 = 26;
+const STATUS_HEIGHT: u32 = 26;
 const METRIC_HEIGHT: u32 = 64;
 const METRIC_LABEL_HEIGHT: u32 = 20;
 const METRIC_VALUE_TOP: i32 = 24;
@@ -99,7 +101,7 @@ impl<'ttf> NavigationPanel<'ttf> {
                 12,
                 (top + TITLE_HEIGHT) as i32,
                 width.saturating_sub(24),
-                26,
+                STATUS_HEIGHT,
             ),
             TextAlign::Left,
             if boat.source_connected {
@@ -108,7 +110,23 @@ impl<'ttf> NavigationPanel<'ttf> {
                 Color::RGB(240, 150, 120)
             },
         )?;
-        let source_separator_y = top + TITLE_HEIGHT + 27;
+        draw_text(
+            canvas,
+            &self.font,
+            &format!(
+                "Position: {}",
+                format_position(boat.position_valid, boat.latitude, boat.longitude,)
+            ),
+            Rect::new(
+                12,
+                (top + TITLE_HEIGHT + STATUS_HEIGHT) as i32,
+                width.saturating_sub(24),
+                POSITION_HEIGHT,
+            ),
+            TextAlign::Left,
+            Color::RGB(120, 220, 130),
+        )?;
+        let source_separator_y = top + TITLE_HEIGHT + STATUS_HEIGHT + POSITION_HEIGHT + 1;
         canvas.set_draw_color(Color::RGB(100, 110, 125));
         canvas.draw_line(
             Point::new(12, source_separator_y as i32),
@@ -446,4 +464,66 @@ fn format_angle(angle: Option<f64>) -> String {
         || "--".into(),
         |radians| format!("{:.0}°", radians.to_degrees().rem_euclid(360.0)),
     )
+}
+
+fn format_position(position_valid: bool, latitude: f64, longitude: f64) -> String {
+    if !position_valid || !crate::geo_data::valid_position((longitude, latitude)) {
+        return "--".into();
+    }
+
+    format!(
+        "{} {}",
+        format_coordinate(latitude, 2, 'N', 'S'),
+        format_coordinate(longitude, 3, 'E', 'W')
+    )
+}
+
+fn format_coordinate(value: f64, degree_width: usize, positive: char, negative: char) -> String {
+    let hemisphere = if value.is_sign_negative() {
+        negative
+    } else {
+        positive
+    };
+    let total_seconds = value.abs() * 3600.0;
+    let mut degrees = (total_seconds / 3600.0).floor() as u32;
+    let mut minutes = ((total_seconds - f64::from(degrees) * 3600.0) / 60.0).floor() as u32;
+    let mut seconds = total_seconds - f64::from(degrees) * 3600.0 - f64::from(minutes) * 60.0;
+    seconds = (seconds * 10.0).round() / 10.0;
+    if seconds >= 60.0 {
+        seconds = 0.0;
+        minutes += 1;
+    }
+    if minutes >= 60 {
+        minutes = 0;
+        degrees += 1;
+    }
+
+    format!("{degrees:0degree_width$}°{minutes:02}′{seconds:04.1}″ {hemisphere}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_position;
+
+    #[test]
+    fn formats_position_as_latitude_then_longitude_with_hemispheres() {
+        assert_eq!(
+            format_position(true, 36.95, 26.98),
+            "36°57′00.0″ N 026°58′48.0″ E"
+        );
+    }
+
+    #[test]
+    fn formats_west_and_south_positions() {
+        assert_eq!(
+            format_position(true, -33.5, -70.5),
+            "33°30′00.0″ S 070°30′00.0″ W"
+        );
+    }
+
+    #[test]
+    fn formats_invalid_positions_with_placeholder() {
+        assert_eq!(format_position(false, 36.95, 26.98), "--");
+        assert_eq!(format_position(true, 91.0, 26.98), "--");
+    }
 }

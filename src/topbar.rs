@@ -106,13 +106,6 @@ impl MenuBar {
                     entry("Magnetic bearings", AppAction::ToggleMagnetic),
                 ],
             },
-            Menu {
-                title: "Follow",
-                entries: vec![
-                    entry("On : F", AppAction::FollowOn),
-                    entry("Off : F", AppAction::FollowOff),
-                ],
-            },
         ];
         if ais_enabled {
             menus.insert(

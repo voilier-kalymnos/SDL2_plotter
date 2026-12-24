@@ -315,24 +315,17 @@ impl Plotter<'_> {
     }
 
     pub(super) fn display_buttombar(&mut self, screen: &mut Screen<'_>, chart: &str) {
-        let mut message_right = self.session.motion_text() + " / ";
-        message_right += match self.session.mode {
+        let mut message_right = match self.session.mode {
             Mode::EditRoute => "Mode Edit Route",
             Mode::EditWaypoint => "Mode Edit Waypoint",
             Mode::Measurement => "Mode Measurement",
-        };
+        }
+        .to_string();
 
         message_right += if self.session.state.follow {
             " / Follow"
         } else {
             ""
-        };
-        message_right += if self.session.state.heading_up {
-            " / Heading Up"
-        } else if self.session.state.course_up {
-            " / Course Up"
-        } else {
-            " / North Up"
         };
         if self.session.state.magnetic {
             message_right += " / ";

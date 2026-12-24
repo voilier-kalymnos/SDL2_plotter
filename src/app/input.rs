@@ -575,6 +575,11 @@ impl Plotter<'_> {
                 .bottom_controls
                 .hit_test(x, y, self.session.photo_button().is_some())
             {
+                Some(Button::Follow) => self.execute_action(if self.session.state.follow {
+                    AppAction::FollowOff
+                } else {
+                    AppAction::FollowOn
+                }),
                 Some(Button::Centre) => {
                     // The button takes the tap even while greyed (no fix yet).
                     if self.session.centre_button().enabled {

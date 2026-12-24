@@ -21,6 +21,7 @@ const STATUS_BAR: i32 = 32;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Button {
+    Follow,
     Orientation,
     Photo,
     Centre,
@@ -67,6 +68,7 @@ impl<'ttf> BottomControlsView<'ttf> {
     pub(super) fn hit_test(&self, x: u32, y: u32, photo_enabled: bool) -> Option<Button> {
         let point = (x as i32, y as i32);
         [
+            (Button::Follow, true),
             (Button::Orientation, true),
             (Button::NextWaypoint, true),
             (Button::PreviousWaypoint, true),
@@ -106,6 +108,11 @@ impl<'ttf> BottomControlsView<'ttf> {
             area(self.width, self.height, Button::Orientation),
             session.orientation_label(),
         )?;
+        self.show_follow_button(
+            canvas,
+            area(self.width, self.height, Button::Follow),
+            session.state.follow,
+        )?;
         show_waypoint_button(
             canvas,
             area(self.width, self.height, Button::PreviousWaypoint),
@@ -139,6 +146,31 @@ impl<'ttf> BottomControlsView<'ttf> {
             Color::WHITE,
         )
     }
+
+    fn show_follow_button(
+        &self,
+        canvas: &mut WindowCanvas,
+        rect: Rect,
+        follow: bool,
+    ) -> Result<(), String> {
+        canvas.set_blend_mode(sdl2::render::BlendMode::Blend);
+        canvas.set_draw_color(Color::RGBA(30, 30, 30, 190));
+        canvas.fill_rect(rect)?;
+        canvas.set_draw_color(if follow {
+            Color::RGB(170, 195, 230)
+        } else {
+            Color::RGB(255, 255, 255)
+        });
+        canvas.draw_rect(rect)?;
+        crate::screen::draw_text(
+            canvas,
+            &self.font,
+            if follow { "FOLLOW" } else { "FREE" },
+            rect,
+            crate::screen::TextAlign::Centered,
+            Color::WHITE,
+        )
+    }
 }
 
 pub(super) fn area(width: u32, height: u32, button: Button) -> Rect {
@@ -147,6 +179,7 @@ pub(super) fn area(width: u32, height: u32, button: Button) -> Rect {
     let navigation_y = photo_y - GAP - SIZE as i32;
     let pypilot_y = navigation_y - GAP - SIZE as i32;
     let y = match button {
+        Button::Follow => pypilot_y - 4 * (GAP + SIZE as i32),
         Button::Orientation => pypilot_y - 3 * (GAP + SIZE as i32),
         Button::Centre => centre_y,
         Button::Photo => photo_y,
@@ -205,6 +238,7 @@ mod tests {
     #[test]
     fn controls_are_stacked_without_overlap() {
         let buttons = [
+            Button::Follow,
             Button::Orientation,
             Button::Photo,
             Button::Centre,
@@ -236,5 +270,14 @@ mod tests {
         assert_eq!(next.bottom() + 10, pypilot.y());
         assert_eq!(previous.bottom() + 10, next.y());
         assert!(!next.has_intersection(pypilot));
+    }
+
+    #[test]
+    fn follow_button_is_above_the_other_right_side_controls() {
+        let follow = area(640, 480, Button::Follow);
+        let orientation = area(640, 480, Button::Orientation);
+
+        assert_eq!(follow.x(), orientation.x());
+        assert_eq!(follow.bottom() + 10, orientation.y());
     }
 }
