@@ -83,6 +83,7 @@ impl MenuBar {
                     entry("Clear", AppAction::ClearWaypoints),
                     entry("Export GPX", AppAction::ExportWaypointsGpx),
                     entry("Import GPX", AppAction::ImportWaypointsGpx),
+                    entry("Add at coord...", AppAction::CreateWaypoint),
                     entry("Add at boat : W", AppAction::AddWaypointAtBoat),
                     entry("Show", AppAction::ShowWaypoints),
                     entry("Hide", AppAction::HideWaypoints),

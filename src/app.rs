@@ -862,6 +862,7 @@ impl<'ttf> Plotter<'ttf> {
             AppAction::ExportRouteGpx => Some(ExportKind::Route),
             AppAction::ExportTrackGpx => Some(ExportKind::Track),
             AppAction::ExportWaypointsGpx => Some(ExportKind::Waypoints),
+            AppAction::CreateWaypoint => Some(ExportKind::CreateWaypoint),
             _ => None,
         } {
             self.export_dialog.open(kind);
@@ -898,6 +899,7 @@ impl<'ttf> Plotter<'ttf> {
             AppAction::ExportRouteGpx => Some(ExportKind::Route),
             AppAction::ExportTrackGpx => Some(ExportKind::Track),
             AppAction::ExportWaypointsGpx => Some(ExportKind::Waypoints),
+            AppAction::CreateWaypoint => Some(ExportKind::CreateWaypoint),
             _ => None,
         } {
             self.export_dialog.open(kind);
@@ -948,6 +950,17 @@ impl<'ttf> Plotter<'ttf> {
                     Ok(None)
                 } else {
                     Err("Waypoint position is missing".to_string())
+                }
+            }
+            ExportKind::CreateWaypoint => {
+                let name = self.export_dialog.name().trim();
+                if name.is_empty() {
+                    Err("Name cannot be empty".to_string())
+                } else {
+                    self.export_dialog.coordinates().map(|position| {
+                        self.session.name_waypoint(position, name);
+                        None
+                    })
                 }
             }
             _ => {

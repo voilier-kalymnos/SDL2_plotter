@@ -311,6 +311,11 @@ impl Plotter<'_> {
                     ..
                 } => self.export_dialog.backspace(),
                 Event::KeyDown {
+                    keycode: Some(sdl2::keyboard::Keycode::Tab),
+                    repeat: false,
+                    ..
+                } => self.export_dialog.next_field(),
+                Event::KeyDown {
                     keycode: Some(sdl2::keyboard::Keycode::Escape),
                     repeat: false,
                     ..

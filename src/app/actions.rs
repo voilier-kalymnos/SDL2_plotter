@@ -62,6 +62,9 @@ impl Session {
             ExportKind::Track => self.track.export_gpx(&path),
             ExportKind::Waypoints => self.waypoints.export_gpx(&path),
             ExportKind::Waypoint => return Err("Waypoint export is not supported here".to_string()),
+            ExportKind::CreateWaypoint => {
+                return Err("Waypoint creation is not an export".to_string())
+            }
         };
         result.map(|()| path).map_err(|error| error.to_string())
     }
@@ -226,6 +229,7 @@ impl Session {
             AppAction::ImportRouteGpx
             | AppAction::ImportTrackGpx
             | AppAction::ImportWaypointsGpx => {}
+            AppAction::CreateWaypoint => {}
             AppAction::AddWaypointAtBoat => {
                 if !self.boat.position_valid {
                     crate::diagnostics::record(
