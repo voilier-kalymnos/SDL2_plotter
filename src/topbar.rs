@@ -57,7 +57,7 @@ impl MenuBar {
             entry("Settings...", AppAction::OpenSetup),
             entry("Help", AppAction::Help),
             entry("Hide : Ctrl+W", AppAction::MinimizeWindow),
-            entry("Exit", AppAction::Quit),
+            entry("Exit : Ctrl+Q", AppAction::Quit),
         ];
         app_entries.insert(2, entry("Update...", AppAction::Update));
         let mut menus = vec![

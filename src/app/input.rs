@@ -144,6 +144,10 @@ impl Plotter<'_> {
         {
             let fast = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
             let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
+            if ctrl && *keycode == sdl2::keyboard::Keycode::Q {
+                self.execute_action(AppAction::Quit);
+                return;
+            }
             if ctrl && *keycode == sdl2::keyboard::Keycode::W {
                 crate::diagnostics::record("INFO", "Fenêtre minimisée par raccourci clavier");
                 screen.canvas.window_mut().minimize();
