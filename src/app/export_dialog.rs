@@ -268,22 +268,7 @@ impl<'ttf> ExportDialog<'ttf> {
         if self.kind != Some(ExportKind::CreateWaypoint) {
             return;
         }
-        self.focused_field = match self.focused_field {
-            WaypointField::Name => WaypointField::LongitudeDegrees,
-            WaypointField::LongitudeDegrees => WaypointField::LongitudeMinutes,
-            WaypointField::LongitudeMinutes if self.coordinate_format == CoordinateFormat::Dms => {
-                WaypointField::LongitudeSeconds
-            }
-            WaypointField::LongitudeMinutes | WaypointField::LongitudeSeconds => {
-                WaypointField::LatitudeDegrees
-            }
-            WaypointField::LatitudeDegrees => WaypointField::LatitudeMinutes,
-            WaypointField::LatitudeMinutes if self.coordinate_format == CoordinateFormat::Dms => {
-                WaypointField::LatitudeSeconds
-            }
-            WaypointField::LatitudeSeconds => WaypointField::Name,
-            WaypointField::LatitudeMinutes => WaypointField::Name,
-        };
+        self.focused_field = next_waypoint_field(self.focused_field, self.coordinate_format);
     }
 
     fn select_format(&mut self, format: CoordinateFormat) {
@@ -330,23 +315,9 @@ impl<'ttf> ExportDialog<'ttf> {
         } else if self.kind == Some(ExportKind::CreateWaypoint) {
             if self.field_rect(WaypointField::Name).contains_point(point) {
                 self.focused_field = WaypointField::Name;
-            } else if let Some(field) = [
-                WaypointField::LongitudeDegrees,
-                WaypointField::LongitudeMinutes,
-                WaypointField::LongitudeSeconds,
-                WaypointField::LatitudeDegrees,
-                WaypointField::LatitudeMinutes,
-                WaypointField::LatitudeSeconds,
-            ]
-            .into_iter()
-            .filter(|field| {
-                self.coordinate_format == CoordinateFormat::Dms
-                    || !matches!(
-                        field,
-                        WaypointField::LongitudeSeconds | WaypointField::LatitudeSeconds
-                    )
-            })
-            .find(|field| self.field_rect(*field).contains_point(point))
+            } else if let Some(field) = visible_fields(self.coordinate_format)
+                .into_iter()
+                .find(|field| self.field_rect(*field).contains_point(point))
             {
                 self.focused_field = field;
             } else if self.hemisphere_button(false, true).contains_point(point) {
@@ -403,35 +374,7 @@ impl<'ttf> ExportDialog<'ttf> {
             TextAlign::Left,
             Color::RGB(235, 235, 235),
         )?;
-        let field = self.field_rect(WaypointField::Name);
-        canvas.set_draw_color(Color::RGB(235, 238, 242));
-        canvas.fill_rect(field)?;
-        if !self.name.is_empty() {
-            draw_text(
-                canvas,
-                &self.font,
-                &self.name,
-                Rect::new(field.x + 8, field.y, field.width() - 16, field.height()),
-                TextAlign::Left,
-                Color::RGB(25, 30, 35),
-            )?;
-        }
-        if self.cursor_visible {
-            let text_width = if self.name.is_empty() {
-                0
-            } else {
-                self.font
-                    .size_of(&self.name)
-                    .map_err(|error| error.to_string())?
-                    .0
-            };
-            let cursor_x = (field.x + 8 + text_width as i32).min(field.right() - 8);
-            canvas.set_draw_color(Color::RGB(25, 30, 35));
-            canvas.draw_line(
-                Point::new(cursor_x, field.y + 8),
-                Point::new(cursor_x, field.bottom() - 8),
-            )?;
-        }
+        self.draw_field(canvas, WaypointField::Name)?;
         if kind == ExportKind::CreateWaypoint {
             for (label, fields) in [
                 (
@@ -686,15 +629,7 @@ impl<'ttf> ExportDialog<'ttf> {
     }
 
     fn draw_field(&self, canvas: &mut WindowCanvas, field: WaypointField) -> Result<(), String> {
-        let value = match field {
-            WaypointField::LongitudeDegrees => &self.longitude_degrees,
-            WaypointField::LongitudeMinutes => &self.longitude_minutes,
-            WaypointField::LongitudeSeconds => &self.longitude_seconds,
-            WaypointField::LatitudeDegrees => &self.latitude_degrees,
-            WaypointField::LatitudeMinutes => &self.latitude_minutes,
-            WaypointField::LatitudeSeconds => &self.latitude_seconds,
-            WaypointField::Name => &self.name,
-        };
+        let value = self.field_value(field);
         let field_rect = self.field_rect(field);
         canvas.set_draw_color(Color::RGB(235, 238, 242));
         canvas.fill_rect(field_rect)?;
@@ -713,8 +648,67 @@ impl<'ttf> ExportDialog<'ttf> {
                 Color::RGB(25, 30, 35),
             )?;
         }
+        if self.focused_field == field {
+            canvas.set_draw_color(Color::RGB(55, 120, 75));
+            canvas.draw_rect(field_rect)?;
+            if self.cursor_visible {
+                let text_width = self
+                    .font
+                    .size_of(value)
+                    .map_err(|error| error.to_string())?
+                    .0;
+                let cursor_x = (field_rect.x + 8 + text_width as i32).min(field_rect.right() - 8);
+                canvas.set_draw_color(Color::RGB(25, 30, 35));
+                canvas.draw_line(
+                    Point::new(cursor_x, field_rect.y + 8),
+                    Point::new(cursor_x, field_rect.bottom() - 8),
+                )?;
+            }
+        }
         Ok(())
     }
+
+    fn field_value(&self, field: WaypointField) -> &str {
+        match field {
+            WaypointField::Name => &self.name,
+            WaypointField::LongitudeDegrees => &self.longitude_degrees,
+            WaypointField::LongitudeMinutes => &self.longitude_minutes,
+            WaypointField::LongitudeSeconds => &self.longitude_seconds,
+            WaypointField::LatitudeDegrees => &self.latitude_degrees,
+            WaypointField::LatitudeMinutes => &self.latitude_minutes,
+            WaypointField::LatitudeSeconds => &self.latitude_seconds,
+        }
+    }
+}
+
+fn visible_fields(format: CoordinateFormat) -> Vec<WaypointField> {
+    match format {
+        CoordinateFormat::Dms => vec![
+            WaypointField::Name,
+            WaypointField::LongitudeDegrees,
+            WaypointField::LongitudeMinutes,
+            WaypointField::LongitudeSeconds,
+            WaypointField::LatitudeDegrees,
+            WaypointField::LatitudeMinutes,
+            WaypointField::LatitudeSeconds,
+        ],
+        CoordinateFormat::Ddm => vec![
+            WaypointField::Name,
+            WaypointField::LongitudeDegrees,
+            WaypointField::LongitudeMinutes,
+            WaypointField::LatitudeDegrees,
+            WaypointField::LatitudeMinutes,
+        ],
+    }
+}
+
+fn next_waypoint_field(current: WaypointField, format: CoordinateFormat) -> WaypointField {
+    let fields = visible_fields(format);
+    let index = fields
+        .iter()
+        .position(|field| *field == current)
+        .unwrap_or(0);
+    fields[(index + 1) % fields.len()]
 }
 
 fn parse_coordinate_parts(
@@ -777,5 +771,47 @@ mod tests {
             parse_coordinate_parts("1", "14.070", "", CoordinateFormat::Ddm, 180.0, false).unwrap();
         assert!((value + 1.2345).abs() < 1e-10);
         assert!(parse_coordinate_parts("91", "0", "", CoordinateFormat::Ddm, 90.0, true).is_err());
+    }
+
+    #[test]
+    fn waypoint_tab_order_contains_only_visible_coordinate_fields() {
+        assert_eq!(
+            visible_fields(CoordinateFormat::Dms),
+            vec![
+                WaypointField::Name,
+                WaypointField::LongitudeDegrees,
+                WaypointField::LongitudeMinutes,
+                WaypointField::LongitudeSeconds,
+                WaypointField::LatitudeDegrees,
+                WaypointField::LatitudeMinutes,
+                WaypointField::LatitudeSeconds,
+            ]
+        );
+        assert_eq!(
+            visible_fields(CoordinateFormat::Ddm),
+            vec![
+                WaypointField::Name,
+                WaypointField::LongitudeDegrees,
+                WaypointField::LongitudeMinutes,
+                WaypointField::LatitudeDegrees,
+                WaypointField::LatitudeMinutes,
+            ]
+        );
+        assert_eq!(
+            next_waypoint_field(WaypointField::Name, CoordinateFormat::Dms),
+            WaypointField::LongitudeDegrees
+        );
+        assert_eq!(
+            next_waypoint_field(WaypointField::LatitudeSeconds, CoordinateFormat::Dms),
+            WaypointField::Name
+        );
+        assert_eq!(
+            next_waypoint_field(WaypointField::LongitudeMinutes, CoordinateFormat::Ddm),
+            WaypointField::LatitudeDegrees
+        );
+        assert_eq!(
+            next_waypoint_field(WaypointField::LatitudeMinutes, CoordinateFormat::Ddm),
+            WaypointField::Name
+        );
     }
 }

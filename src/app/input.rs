@@ -216,6 +216,10 @@ impl Plotter<'_> {
     ) -> Result<(), String> {
         if let Event::Quit { .. } = event {
             // Falls through to the normal handling below.
+        } else if self.export_dialog.is_open() {
+            self.handle_export_dialog_event(&event);
+            self.dirty = true;
+            return Ok(());
         } else if self.usb_import_dialog.is_open() {
             self.handle_usb_import_event(&event);
             return Ok(());
@@ -304,51 +308,6 @@ impl Plotter<'_> {
                     ..
                 } => self.help_dialog.handle_click(x, y),
                 Event::MouseWheel { y, .. } => self.help_dialog.scroll(y),
-                _ => {}
-            }
-            self.dirty = true;
-            return Ok(());
-        }
-        if self.export_dialog.is_open() {
-            match event {
-                Event::TextInput { text, .. } => self.export_dialog.input(&text),
-                Event::KeyDown {
-                    keycode: Some(sdl2::keyboard::Keycode::Backspace),
-                    repeat: false,
-                    ..
-                } => self.export_dialog.backspace(),
-                Event::KeyDown {
-                    keycode: Some(sdl2::keyboard::Keycode::Tab),
-                    repeat: false,
-                    ..
-                } => self.export_dialog.next_field(),
-                Event::KeyDown {
-                    keycode: Some(sdl2::keyboard::Keycode::Escape),
-                    repeat: false,
-                    ..
-                } => {
-                    self.export_dialog.close();
-                    self.text_input.stop();
-                }
-                Event::KeyDown {
-                    keycode:
-                        Some(sdl2::keyboard::Keycode::Return | sdl2::keyboard::Keycode::KpEnter),
-                    repeat: false,
-                    ..
-                } => self.submit_export(),
-                Event::MouseButtonUp {
-                    mouse_btn: sdl2::mouse::MouseButton::Left,
-                    x,
-                    y,
-                    ..
-                } => match self.export_dialog.handle_click(x, y) {
-                    Some(ExportDialogResult::Cancel) => {
-                        self.export_dialog.close();
-                        self.text_input.stop();
-                    }
-                    Some(ExportDialogResult::Submit) => self.submit_export(),
-                    None => {}
-                },
                 _ => {}
             }
             self.dirty = true;
@@ -476,6 +435,49 @@ impl Plotter<'_> {
             _ => {}
         }
         Ok(())
+    }
+
+    fn handle_export_dialog_event(&mut self, event: &Event) {
+        match event {
+            Event::TextInput { text, .. } => self.export_dialog.input(text),
+            Event::KeyDown {
+                keycode: Some(sdl2::keyboard::Keycode::Backspace),
+                repeat: false,
+                ..
+            } => self.export_dialog.backspace(),
+            Event::KeyDown {
+                keycode: Some(sdl2::keyboard::Keycode::Tab),
+                repeat: false,
+                ..
+            } => self.export_dialog.next_field(),
+            Event::KeyDown {
+                keycode: Some(sdl2::keyboard::Keycode::Escape),
+                repeat: false,
+                ..
+            } => {
+                self.export_dialog.close();
+                self.text_input.stop();
+            }
+            Event::KeyDown {
+                keycode: Some(sdl2::keyboard::Keycode::Return | sdl2::keyboard::Keycode::KpEnter),
+                repeat: false,
+                ..
+            } => self.submit_export(),
+            Event::MouseButtonUp {
+                mouse_btn: sdl2::mouse::MouseButton::Left,
+                x,
+                y,
+                ..
+            } => match self.export_dialog.handle_click(*x, *y) {
+                Some(ExportDialogResult::Cancel) => {
+                    self.export_dialog.close();
+                    self.text_input.stop();
+                }
+                Some(ExportDialogResult::Submit) => self.submit_export(),
+                None => {}
+            },
+            _ => {}
+        }
     }
 
     pub(super) fn handle_mouse_event(
