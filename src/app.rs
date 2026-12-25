@@ -31,6 +31,7 @@ mod render;
 mod session;
 mod tools;
 mod usb_import;
+mod wifi;
 
 pub(crate) use crate::action::AppAction;
 
@@ -43,6 +44,7 @@ use import_dialog::{ImportDialog, ImportKind};
 use session::Session;
 use tools::Target;
 use usb_import::{Dialog as UsbImportDialog, Worker as UsbImportWorker};
+use wifi::{Dialog as WifiDialog, Worker as WifiWorker};
 
 /// What the user decided about each chart file; see `catalogue`.
 const LONG_CLICK: Duration = Duration::from_millis(500);
@@ -151,6 +153,8 @@ pub(crate) struct Plotter<'ttf> {
     chart_manager: chart_manager::ChartManager<'ttf>,
     usb_import_dialog: UsbImportDialog<'ttf>,
     usb_import_worker: UsbImportWorker,
+    wifi_dialog: WifiDialog<'ttf>,
+    wifi_worker: WifiWorker,
     chart_directory: PathBuf,
     chart_settings: PathBuf,
     bottom_controls: bottom_controls::BottomControlsView<'ttf>,
@@ -377,6 +381,9 @@ impl<'ttf> Plotter<'ttf> {
         let usb_import_dialog = UsbImportDialog::new(ttf_context, width, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
         let usb_import_worker = UsbImportWorker::new();
+        let wifi_dialog = WifiDialog::new(ttf_context, width, height, &config.fonts)
+            .map_err(anyhow::Error::msg)?;
+        let wifi_worker = WifiWorker::new();
         let bottom_controls =
             bottom_controls::BottomControlsView::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
@@ -447,6 +454,8 @@ impl<'ttf> Plotter<'ttf> {
             chart_manager,
             usb_import_dialog,
             usb_import_worker,
+            wifi_dialog,
+            wifi_worker,
             chart_directory,
             chart_settings: files.chart_settings,
             bottom_controls,
@@ -529,6 +538,7 @@ impl<'ttf> Plotter<'ttf> {
         self.import_dialog.resize(width, height);
         self.chart_manager.resize(width, height);
         self.usb_import_dialog.resize(width, height);
+        self.wifi_dialog.resize(width, height);
         self.bottom_controls.resize(width, height);
         self.ais_info.resize(height);
         #[cfg(target_os = "linux")]
@@ -792,6 +802,14 @@ impl<'ttf> Plotter<'ttf> {
             }
             self.dirty = true;
         }
+        while let Ok(response) = self.wifi_worker.responses().try_recv() {
+            match response {
+                wifi::Response::Status(result) => self.wifi_dialog.set_status(result),
+                wifi::Response::Scanned(result) => self.wifi_dialog.set_networks(result),
+                wifi::Response::Connected(result) => self.wifi_dialog.set_connected(result),
+            }
+            self.dirty = true;
+        }
         self.sound_collision_alarm(now);
         if self.session.renderer.advance_zoom_animation() {
             self.dirty = true;
@@ -845,6 +863,11 @@ impl<'ttf> Plotter<'ttf> {
         if action == AppAction::Update {
             self.update.start();
             self.topbar.close();
+        } else if action == AppAction::OpenWifi {
+            self.wifi_dialog.open();
+            self.wifi_worker.status();
+            self.topbar.close();
+            self.text_input.start();
         } else if action == AppAction::OpenSetup {
             self.setup_requested = true;
             self.topbar.close();

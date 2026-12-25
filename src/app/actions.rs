@@ -86,6 +86,7 @@ impl Session {
             // The window belongs to the shell (`Plotter::execute_action`).
             AppAction::OpenSetup => {}
             AppAction::Update => {}
+            AppAction::OpenWifi => {}
             // The window belongs to the shell (`Plotter::execute_action`).
             AppAction::About => {}
             // The window belongs to the shell (`Plotter::execute_action`).

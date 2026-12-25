@@ -222,6 +222,9 @@ impl Plotter<'_> {
         } else if self.chart_manager.is_open() {
             self.handle_chart_manager_event(&event);
             return Ok(());
+        } else if self.wifi_dialog.is_open() {
+            self.handle_wifi_event(&event);
+            return Ok(());
         }
 
         #[cfg(target_os = "linux")]
@@ -557,6 +560,62 @@ impl Plotter<'_> {
             self.chart_settings.clone(),
         );
         self.usb_import_dialog.begin_copy();
+    }
+
+    fn handle_wifi_event(&mut self, event: &Event) {
+        match event {
+            Event::TextInput { text, .. } => self.wifi_dialog.password(text),
+            Event::KeyDown {
+                keycode: Some(keycode),
+                repeat: false,
+                ..
+            } => match self.wifi_dialog.key(*keycode) {
+                Some(crate::app::wifi::DialogResult::Cancel) => {
+                    self.wifi_dialog.close();
+                    self.text_input.stop();
+                }
+                Some(crate::app::wifi::DialogResult::Activate) => self.activate_wifi(),
+                Some(crate::app::wifi::DialogResult::Setup) => self.start_wifi_setup(),
+                Some(crate::app::wifi::DialogResult::Connect) => self.submit_wifi(),
+                None => {}
+            },
+            Event::MouseButtonUp {
+                mouse_btn: sdl2::mouse::MouseButton::Left,
+                x,
+                y,
+                ..
+            } => match self.wifi_dialog.handle_click(*x, *y) {
+                Some(crate::app::wifi::DialogResult::Cancel) => {
+                    self.wifi_dialog.close();
+                    self.text_input.stop();
+                }
+                Some(crate::app::wifi::DialogResult::Activate) => self.activate_wifi(),
+                Some(crate::app::wifi::DialogResult::Setup) => self.start_wifi_setup(),
+                Some(crate::app::wifi::DialogResult::Connect) => self.submit_wifi(),
+                None => {}
+            },
+            _ => {}
+        }
+        self.dirty = true;
+    }
+
+    fn submit_wifi(&mut self) {
+        let Some(ssid) = self.wifi_dialog.selected() else {
+            return;
+        };
+        let password = self.wifi_dialog.password_value().to_string();
+        self.wifi_worker.connect(ssid, password);
+        self.wifi_dialog.begin_connect();
+    }
+
+    fn start_wifi_setup(&mut self) {
+        self.wifi_dialog.begin_setup();
+        self.wifi_worker.scan();
+    }
+
+    fn activate_wifi(&mut self) {
+        self.wifi_dialog.begin_activation();
+        self.wifi_worker.activate();
     }
 
     fn handle_mouse_down(&mut self, x: u32, y: u32, screen: &mut Screen<'_>) {

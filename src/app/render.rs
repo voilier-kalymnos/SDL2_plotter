@@ -259,6 +259,11 @@ impl Plotter<'_> {
                 .show(&mut screen.canvas)
                 .map_err(anyhow::Error::msg)?;
         }
+        if self.wifi_dialog.is_open() {
+            self.wifi_dialog
+                .show(&mut screen.canvas)
+                .map_err(anyhow::Error::msg)?;
+        }
         if self.about_dialog.is_open() {
             self.about_dialog
                 .show(&mut screen.canvas)

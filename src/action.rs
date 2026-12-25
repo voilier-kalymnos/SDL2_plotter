@@ -18,6 +18,7 @@ pub enum AppAction {
     OpenChartManager,
     OpenSetup,
     Update,
+    OpenWifi,
     About,
     Help,
     /// Minimize the SDL window without stopping the application.
@@ -76,6 +77,7 @@ impl AppAction {
             Self::OpenChartManager => "OpenChartManager",
             Self::OpenSetup => "OpenSetup",
             Self::Update => "Update",
+            Self::OpenWifi => "OpenWifi",
             Self::About => "About",
             Self::Help => "Help",
             Self::MinimizeWindow => "MinimizeWindow",
