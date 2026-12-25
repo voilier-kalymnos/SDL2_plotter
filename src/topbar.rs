@@ -60,6 +60,7 @@ impl MenuBar {
             entry("Exit : Ctrl+Q", AppAction::Quit),
         ];
         app_entries.insert(2, entry("Update...", AppAction::Update));
+        #[cfg(target_os = "linux")]
         app_entries.insert(3, entry("Wi-Fi...", AppAction::OpenWifi));
         let mut menus = vec![
             Menu {
@@ -377,6 +378,7 @@ mod tests {
             .any(|entry| entry.action == AppAction::OpenSetup));
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn app_menu_contains_wifi_configuration() {
         let bar = bar();
@@ -384,6 +386,16 @@ mod tests {
             .entries
             .iter()
             .any(|entry| { entry.label == "Wi-Fi..." && entry.action == AppAction::OpenWifi }));
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn app_menu_does_not_contain_wifi_configuration() {
+        let bar = bar();
+        assert!(bar.menus[0]
+            .entries
+            .iter()
+            .all(|entry| entry.action != AppAction::OpenWifi));
     }
 
     #[test]
