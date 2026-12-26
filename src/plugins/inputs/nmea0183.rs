@@ -91,8 +91,6 @@ pub struct Update {
 /// The boat as the sentences so far describe it.
 pub(super) struct Decoder {
     boat: BoatState,
-    /// When the last HDT came. HDG is ignored while it is fresh.
-    hdt_at: Option<Instant>,
     /// When set, position sentences (RMC, GGA, GLL, VTG) from other
     /// talkers are ignored.
     talker: Option<String>,
@@ -111,7 +109,6 @@ impl Decoder {
     pub fn new() -> Self {
         Self {
             boat: BoatState::default(),
-            hdt_at: None,
             talker: None,
             rmc_at: None,
             guard: FixGuard::default(),
@@ -164,9 +161,12 @@ impl Decoder {
                 self.vtg(&fields)
             }
             Some("HDT") => {
+                // Prefer a magnetic compass while its heading is fresh.
+                if self.hdg_is_fresh(now) {
+                    return Update::default();
+                }
                 let update = self.heading(field(&fields, 1).and_then(degrees), now);
                 if update.boat_changed {
-                    self.hdt_at = Some(now);
                     self.boat.magnetic_heading = None;
                 }
                 update
@@ -176,9 +176,6 @@ impl Decoder {
                 // The variation is kept even when HDT gives the heading.
                 if let Some(variation) = offset(field(&fields, 4), field(&fields, 5)) {
                     self.set_variation(variation, now);
-                }
-                if self.hdt_is_fresh(now) {
-                    return Update::default();
                 }
                 // Deviation is optional; when it is given it must be valid.
                 let deviation = match field(&fields, 2) {
@@ -386,10 +383,13 @@ impl Decoder {
             .is_none_or(|talker| address.get(..2) == Some(talker))
     }
 
-    /// HDT is true heading, so it wins over HDG while it comes in.
-    fn hdt_is_fresh(&self, now: Instant) -> bool {
-        self.hdt_at
-            .is_some_and(|at| now.saturating_duration_since(at) < HEADING_TIMEOUT)
+    /// HDG is preferred over HDT while its magnetic heading is fresh.
+    fn hdg_is_fresh(&self, now: Instant) -> bool {
+        self.boat.magnetic_heading.is_some()
+            && self
+                .boat
+                .heading_at
+                .is_some_and(|at| now.saturating_duration_since(at) < HEADING_TIMEOUT)
     }
 
     /// A true heading in degrees, or nothing to change.
@@ -747,37 +747,40 @@ mod tests {
     }
 
     #[test]
-    fn hdt_wins_over_hdg_while_it_is_fresh() {
+    fn hdg_wins_over_hdt_while_it_is_fresh() {
         let mut d = Decoder::new();
         let now = Instant::now();
         d.apply(&sentence("HEHDT,10.0,T"), now);
-        let u = d.apply(
-            &sentence("HCHDG,100.0,,,0.0,E"),
-            now + Duration::from_secs(1),
-        );
-        assert_eq!(u, Update::default());
-        assert!((d.boat().heading.unwrap() - 10.0_f64.to_radians()).abs() < 1e-9);
-        assert_eq!(d.boat().magnetic_heading, None);
-        let later = now + crate::boat::HEADING_TIMEOUT;
-        d.apply(&sentence("HCHDG,100.0,,,0.0,E"), later);
+        let hdg_at = now + Duration::from_secs(1);
+        let u = d.apply(&sentence("HCHDG,100.0,,,0.0,E"), hdg_at);
+        assert!(u.boat_changed);
         assert!(
             (magnetic(&d) - 100.0).abs() < 1e-9,
-            "HDG once HDT has stopped"
+            "HDG replaces the true heading"
         );
-        assert_eq!(d.boat().heading, None, "the old HDT heading is gone");
-        assert_eq!(d.boat().heading_at, Some(later));
-        d.apply(&sentence("HEHDT,20.0,T"), later);
-        assert_eq!(d.boat().magnetic_heading, None, "and back to HDT");
+        assert_eq!(d.boat().heading, None);
+
+        let u = d.apply(&sentence("HEHDT,20.0,T"), hdg_at + Duration::from_secs(1));
+        assert_eq!(u, Update::default());
+        assert!((magnetic(&d) - 100.0).abs() < 1e-9);
+
+        let later = hdg_at + crate::boat::HEADING_TIMEOUT;
+        let u = d.apply(&sentence("HEHDT,20.0,T"), later);
+        assert!(u.boat_changed);
+        assert!((d.boat().heading.unwrap() - 20.0_f64.to_radians()).abs() < 1e-9);
+        assert_eq!(d.boat().magnetic_heading, None, "stale HDG is replaced");
     }
 
     #[test]
-    fn hdg_variation_is_kept_while_hdt_gives_the_heading() {
+    fn hdg_variation_is_kept_when_it_replaces_hdt() {
         let mut d = Decoder::new();
         let now = Instant::now();
         d.apply(&sentence("HEHDT,10.0,T"), now);
-        d.apply(&sentence("HCHDG,100.0,,,4.0,E"), now);
+        let u = d.apply(&sentence("HCHDG,100.0,,,4.0,E"), now);
+        assert!(u.boat_changed);
         assert_eq!(d.boat().variation, Some(4.0));
-        assert!((d.boat().heading.unwrap() - 10.0_f64.to_radians()).abs() < 1e-9);
+        assert!((magnetic(&d) - 100.0).abs() < 1e-9);
+        assert_eq!(d.boat().heading, None);
     }
 
     #[test]

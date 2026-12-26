@@ -11,7 +11,7 @@ use tokio_tungstenite::{
 };
 
 use crate::boat::{BoatState, FixGuard};
-use crate::config::{SignalKConfig, SignalKPaths};
+use crate::config::{HeadingSource, SignalKConfig, SignalKPaths};
 use crate::feed::LiveFeed;
 use crate::plugins::ais::AisTarget;
 /// A ping is sent after this long with no message.
@@ -44,6 +44,7 @@ pub struct SignalKClient {
     self_context: Option<String>,
     url: String,
     paths: SignalKPaths,
+    heading_source: HeadingSource,
     /// With no message for this long, a ping is sent.
     ping_interval: Duration,
     /// With no message (pong included) for this long, the connection is
@@ -53,7 +54,7 @@ pub struct SignalKClient {
 
 impl SignalKClient {
     /// Se connecte (avec retry automatique) et cree le client
-    pub async fn connect(config: SignalKConfig) -> Self {
+    pub async fn connect(config: SignalKConfig, heading_source: HeadingSource) -> Self {
         let url = stream_url(&config.url);
         let ws_stream = wait_for_signalk_connection(&url).await;
         let (write, read) = ws_stream.split();
@@ -67,6 +68,7 @@ impl SignalKClient {
             self_context: None,
             url,
             paths: config.paths,
+            heading_source,
             ping_interval: PING_INTERVAL,
             silence_timeout: SILENCE_TIMEOUT,
         }
@@ -212,7 +214,7 @@ impl SignalKClient {
             self.paths.true_wind_speed_max.as_str(),
             self.paths.true_wind_angle.as_str(),
             self.paths.depth_below_surface.as_str(),
-            self.paths.heading.as_str(),
+            self.heading_path().0,
             self.paths.magnetic_variation.as_str(),
             self.paths.datetime.as_str(),
         ];
@@ -257,13 +259,24 @@ impl SignalKClient {
         Ok(())
     }
 
+    fn heading_path(&self) -> (&str, HeadingSource) {
+        if let Some(path) = self.paths.heading.as_deref() {
+            return (path, HeadingSource::True);
+        }
+        match self.heading_source {
+            HeadingSource::Magnetic => ("navigation.headingMagnetic", HeadingSource::Magnetic),
+            HeadingSource::True => ("navigation.headingTrue", HeadingSource::True),
+        }
+    }
+
     /// interpretes les messages updates
     fn decode_updates(&mut self, v: &Value) -> DeltaSummary {
-        apply_delta(
+        apply_delta_with_source(
             &mut self.data,
             &mut self.guard,
             &mut self.targets,
             &self.paths,
+            self.heading_source,
             self.self_context.as_deref(),
             v,
             Instant::now(),
@@ -273,11 +286,36 @@ impl SignalKClient {
 
 /// Applies one Signal K delta message to the own-vessel data and the AIS
 /// target map, and reports what changed.
+#[cfg(test)]
 fn apply_delta(
     data: &mut BoatState,
     guard: &mut FixGuard,
     targets: &mut HashMap<String, AisTarget>,
     paths: &SignalKPaths,
+    self_context: Option<&str>,
+    v: &Value,
+    now: Instant,
+) -> DeltaSummary {
+    apply_delta_with_source(
+        data,
+        guard,
+        targets,
+        paths,
+        HeadingSource::True,
+        self_context,
+        v,
+        now,
+    )
+}
+
+// Keep the decoder seam explicit so tests can inject every input and clock value.
+#[allow(clippy::too_many_arguments)]
+fn apply_delta_with_source(
+    data: &mut BoatState,
+    guard: &mut FixGuard,
+    targets: &mut HashMap<String, AisTarget>,
+    paths: &SignalKPaths,
+    heading_source: HeadingSource,
     self_context: Option<&str>,
     v: &Value,
     now: Instant,
@@ -348,9 +386,20 @@ fn apply_delta(
                         data.depth_below_surface = Some(depth);
                         summary.self_changed = true;
                     }
-                } else if path == paths.heading {
+                } else if path
+                    == paths.heading.as_deref().unwrap_or(match heading_source {
+                        HeadingSource::Magnetic => "navigation.headingMagnetic",
+                        HeadingSource::True => "navigation.headingTrue",
+                    })
+                {
                     if let Some(heading) = val.as_f64().filter(|h| h.is_finite()) {
-                        data.heading = Some(heading);
+                        if matches!(heading_source, HeadingSource::Magnetic)
+                            && paths.heading.is_none()
+                        {
+                            data.magnetic_heading = Some(heading);
+                        } else {
+                            data.heading = Some(heading);
+                        }
                         data.heading_at = Some(now);
                         summary.self_changed = true;
                     }
@@ -523,12 +572,12 @@ fn stream_url(raw: &str) -> String {
 // Tache dediee a signalk : connexion, souscription, reception des deltas,
 // et reconnexion automatique en cas de coupure. Tourne independamment de
 // la boucle SDL, ne bloque donc jamais le rendu / les events clavier-souris.
-pub async fn run(config: SignalKConfig, feed: LiveFeed) {
+pub async fn run(config: SignalKConfig, heading_source: HeadingSource, feed: LiveFeed) {
     crate::diagnostics::record(
         "INFO",
         format!("Tâche SignalK démarrée, serveur={}", config.url),
     );
-    let mut signalk = SignalKClient::connect(config).await;
+    let mut signalk = SignalKClient::connect(config, heading_source).await;
     let connected = signalk.check_connect().await;
     signalk.data.source_connected = connected;
     let _ = feed.boat.send(signalk.data);
@@ -704,6 +753,28 @@ mod tests {
         assert_eq!(boat.heading, Some(1.25));
         assert_eq!(boat.heading_at, Some(now));
         assert_eq!(boat.fixed_at, None, "a heading is not a fix");
+    }
+
+    #[test]
+    fn magnetic_heading_source_reads_magnetic_signal_k_path() {
+        let paths = SignalKPaths::default();
+        let mut boat = BoatState::default();
+        let now = Instant::now();
+        let heading = json!({"context": "vessels.self", "updates": [{"values": [
+            {"path": "navigation.headingMagnetic", "value": 1.25}
+        ]}]});
+        apply_delta_with_source(
+            &mut boat,
+            &mut FixGuard::default(),
+            &mut HashMap::new(),
+            &paths,
+            HeadingSource::Magnetic,
+            None,
+            &heading,
+            now,
+        );
+        assert_eq!(boat.magnetic_heading, Some(1.25));
+        assert_eq!(boat.heading, None);
     }
 
     #[test]
@@ -1040,7 +1111,7 @@ mod tests {
             })
             .await;
         });
-        let mut client = SignalKClient::connect(local_config(address)).await;
+        let mut client = SignalKClient::connect(local_config(address), HeadingSource::True).await;
         client.ping_interval = Duration::from_millis(100);
         client.silence_timeout = Duration::from_millis(400);
         assert!(client.check_connect().await);
@@ -1061,7 +1132,7 @@ mod tests {
             })
             .await;
         });
-        let mut client = SignalKClient::connect(local_config(address)).await;
+        let mut client = SignalKClient::connect(local_config(address), HeadingSource::True).await;
         client.ping_interval = Duration::from_millis(100);
         client.silence_timeout = Duration::from_millis(400);
         assert!(client.check_connect().await);
@@ -1081,7 +1152,7 @@ mod tests {
             })
             .await;
         });
-        let mut client = SignalKClient::connect(local_config(address)).await;
+        let mut client = SignalKClient::connect(local_config(address), HeadingSource::True).await;
         assert!(client.check_connect().await);
         assert_eq!(client.self_context.as_deref(), Some("vessels.urn:first"));
         assert_eq!(client.next_update().await, None, "the first server closed");

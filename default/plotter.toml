@@ -1,5 +1,6 @@
 [input]
 source = "signalk"
+heading_source = "magnetic"
 
 [signalk]
 url = "192.168.3.2"
@@ -12,7 +13,6 @@ true_wind_speed = "environment.wind.speedTrue.Average"
 true_wind_speed_max = "environment.wind.speedTrue.Max"
 true_wind_angle = "environment.wind.angleTrueWater"
 depth_below_surface = "environment.depth.belowSurface"
-heading = "navigation.headingTrue"
 magnetic_variation = "navigation.magneticVariation"
 datetime = "navigation.datetime"
 ais_position = "navigation.position"

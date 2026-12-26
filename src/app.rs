@@ -296,7 +296,11 @@ impl<'ttf> Plotter<'ttf> {
                 tokio::spawn(crate::feed::idle(feed, error));
             }
             (InputSource::Signalk, None) => {
-                tokio::spawn(plugins::inputs::signalk::run(config.signalk.clone(), feed));
+                tokio::spawn(plugins::inputs::signalk::run(
+                    config.signalk.clone(),
+                    config.input.heading_source,
+                    feed,
+                ));
             }
             (InputSource::Nmea0183, None) => {
                 tokio::spawn(plugins::inputs::nmea0183::run(

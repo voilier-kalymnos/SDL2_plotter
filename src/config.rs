@@ -86,6 +86,17 @@ impl From<InputSource> for String {
 #[serde(default)]
 pub struct InputConfig {
     pub source: InputSource,
+    pub heading_source: HeadingSource,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HeadingSource {
+    /// Magnetic heading, corrected to true with variation when available.
+    #[default]
+    Magnetic,
+    /// True heading.
+    True,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -143,7 +154,9 @@ pub struct SignalKPaths {
     pub true_wind_speed_max: String,
     pub true_wind_angle: String,
     pub depth_below_surface: String,
-    pub heading: String,
+    /// Legacy true-heading path. New configurations use `input.heading_source`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<String>,
     /// Radians, east positive.
     pub magnetic_variation: String,
     /// ISO 8601 UTC date and time from the GPS, for the magnetic model.
@@ -355,21 +368,25 @@ impl AppConfig {
                     }
                 }
                 let paths = [
-                    &self.signalk.paths.position,
-                    &self.signalk.paths.course_over_ground,
-                    &self.signalk.paths.speed_over_ground,
-                    &self.signalk.paths.true_wind_speed,
-                    &self.signalk.paths.true_wind_speed_max,
-                    &self.signalk.paths.true_wind_angle,
-                    &self.signalk.paths.heading,
-                    &self.signalk.paths.magnetic_variation,
-                    &self.signalk.paths.datetime,
-                    &self.signalk.paths.ais_position,
-                    &self.signalk.paths.ais_name,
-                    &self.signalk.paths.ais_course_over_ground,
-                    &self.signalk.paths.ais_speed_over_ground,
-                    &self.signalk.paths.ais_ship_type,
-                    &self.signalk.paths.ais_nav_state,
+                    self.signalk.paths.position.as_str(),
+                    self.signalk.paths.course_over_ground.as_str(),
+                    self.signalk.paths.speed_over_ground.as_str(),
+                    self.signalk.paths.true_wind_speed.as_str(),
+                    self.signalk.paths.true_wind_speed_max.as_str(),
+                    self.signalk.paths.true_wind_angle.as_str(),
+                    self.signalk
+                        .paths
+                        .heading
+                        .as_deref()
+                        .unwrap_or("navigation.headingTrue"),
+                    self.signalk.paths.magnetic_variation.as_str(),
+                    self.signalk.paths.datetime.as_str(),
+                    self.signalk.paths.ais_position.as_str(),
+                    self.signalk.paths.ais_name.as_str(),
+                    self.signalk.paths.ais_course_over_ground.as_str(),
+                    self.signalk.paths.ais_speed_over_ground.as_str(),
+                    self.signalk.paths.ais_ship_type.as_str(),
+                    self.signalk.paths.ais_nav_state.as_str(),
                 ];
                 if paths.iter().any(|path| path.trim().is_empty()) {
                     return Some("Les chemins Signal K ne peuvent pas être vides".into());
@@ -585,7 +602,7 @@ impl Default for SignalKPaths {
             true_wind_speed_max: "environment.wind.speedTrue.Max".into(),
             true_wind_angle: "environment.wind.angleTrue".into(),
             depth_below_surface: "environment.depth.belowSurface".into(),
-            heading: "navigation.headingTrue".into(),
+            heading: None,
             magnetic_variation: "navigation.magneticVariation".into(),
             datetime: "navigation.datetime".into(),
             ais_position: "navigation.position".into(),
@@ -742,7 +759,7 @@ impl Default for CollisionConfig {
 #[cfg(test)]
 mod tests {
     use super::AppConfig;
-    use super::{InputSource, Transport};
+    use super::{HeadingSource, InputSource, Transport};
 
     #[test]
     fn ais_labels_are_half_the_chart_text_size_by_default() {
@@ -761,10 +778,32 @@ mod tests {
         assert_eq!(config.paths.gpx_directory, "~/gpx");
         assert_eq!(config.nmea0183.transport, Transport::Tcp);
         assert_eq!(config.nmea0183.address, "127.0.0.1:10110");
-        assert_eq!(config.signalk.paths.heading, "navigation.headingTrue");
+        assert_eq!(config.input.heading_source, HeadingSource::Magnetic);
+        assert_eq!(config.signalk.paths.heading, None);
         assert!(config.plugins.magnetic);
         assert_eq!(config.appearance.boat_color, [255, 0, 0, 255]);
         assert_eq!(config.appearance.boat_no_fix_color, [128, 128, 128, 255]);
+    }
+
+    #[test]
+    fn heading_source_accepts_magnetic_and_true() {
+        let magnetic: AppConfig =
+            toml::from_str("[input]\nheading_source = \"magnetic\"\n").unwrap();
+        assert_eq!(magnetic.input.heading_source, HeadingSource::Magnetic);
+        let true_heading: AppConfig =
+            toml::from_str("[input]\nheading_source = \"true\"\n").unwrap();
+        assert_eq!(true_heading.input.heading_source, HeadingSource::True);
+        assert!(toml::from_str::<AppConfig>("[input]\nheading_source = \"invalid\"\n").is_err());
+    }
+
+    #[test]
+    fn legacy_signalk_heading_path_is_still_read() {
+        let config: AppConfig =
+            toml::from_str("[signalk.paths]\nheading = \"navigation.headingTrue\"\n").unwrap();
+        assert_eq!(
+            config.signalk.paths.heading.as_deref(),
+            Some("navigation.headingTrue")
+        );
     }
 
     #[test]
