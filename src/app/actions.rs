@@ -504,6 +504,34 @@ mod tests {
     }
 
     #[test]
+    fn apb_requires_active_navigation_and_a_valid_boat_position() {
+        let mut fx = session(&[2]);
+        assert!(fx.session.nmea_apb_sentence().is_none());
+
+        fx.session.state.goto = true;
+        assert!(fx.session.nmea_apb_sentence().is_none());
+
+        fx.session.boat = valid_boat();
+        assert!(fx.session.nmea_apb_sentence().is_some());
+        fx.finish();
+    }
+
+    #[test]
+    fn nmea_navigation_payload_contains_apb_and_rmb() {
+        let mut fx = session(&[2]);
+        fx.session.state.goto = true;
+        fx.session.boat = valid_boat();
+        fx.session.boat.latitude = -1.0;
+
+        assert_eq!(
+            fx.session.nmea_navigation_sentences().unwrap(),
+            "$GPAPB,A,A,0.00,L,N,V,V,0.0,T,WP1,0.0,T,0.0,T*14\r\n\
+$GPRMB,A,0.00,L,,WP1,0000.0000,N,00000.0000,E,60.04,0.0,0.0,A,A*78\r\n"
+        );
+        fx.finish();
+    }
+
+    #[test]
     fn magnetic_bearings_toggle_and_use_the_variation_in_use() {
         let mut fx = session(&[2]);
         let now = std::time::Instant::now();

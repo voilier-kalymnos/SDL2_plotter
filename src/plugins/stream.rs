@@ -25,6 +25,7 @@ pub(crate) enum RemoteCommand {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RemoteButton {
+    Follow,
     Orientation,
     Photo,
     Centre,
@@ -62,6 +63,7 @@ fn parse_command(text: &str) -> Result<RemoteCommand, String> {
             _ => Err("delta de zoom invalide".to_string()),
         },
         "button" => match command.button.as_deref() {
+            Some("follow") => Ok(RemoteCommand::Button(RemoteButton::Follow)),
             Some("orientation") => Ok(RemoteCommand::Button(RemoteButton::Orientation)),
             Some("photo") => Ok(RemoteCommand::Button(RemoteButton::Photo)),
             Some("centre") => Ok(RemoteCommand::Button(RemoteButton::Centre)),
@@ -421,6 +423,10 @@ mod tests {
         assert_eq!(
             parse_command(r#"{"action":"button","button":"navigation"}"#),
             Ok(RemoteCommand::Button(RemoteButton::Navigation))
+        );
+        assert_eq!(
+            parse_command(r#"{"action":"button","button":"follow"}"#),
+            Ok(RemoteCommand::Button(RemoteButton::Follow))
         );
         assert_eq!(
             parse_command(r#"{"action":"button","button":"orientation"}"#),

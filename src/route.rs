@@ -196,6 +196,11 @@ impl Route {
         Some((dist_wp, bearing_wp, dist_total))
     }
 
+    /// Returns the active waypoint position for navigation output.
+    pub fn active_waypoint_position(&self, id: usize) -> Option<(f64, f64)> {
+        self.active_waypoint(id).map(|id| self.track[id])
+    }
+
     /// The route point drawn within `radius` pixels of `pixel`, if any.
     pub fn find_point_at(&self, view: &ChartView, pixel: Point, radius: i32) -> Option<usize> {
         view.nearest(self.track.iter().copied(), pixel, radius)

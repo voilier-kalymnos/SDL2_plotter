@@ -53,7 +53,9 @@
       const nextY = previousY - gap - size;
       const orientationX = x;
       const orientationY = pypilotY - 3 * (gap + size);
+      const followY = orientationY - gap - size;
       const buttons = [
+        ["follow", followY, x],
         ["orientation", orientationY, orientationX],
         ["centre", centreY, x],
         ["photo", photoY, x],

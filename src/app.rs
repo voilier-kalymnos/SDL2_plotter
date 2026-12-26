@@ -609,6 +609,13 @@ impl<'ttf> Plotter<'ttf> {
                 }
                 crate::plugins::stream::RemoteCommand::Button(button) => {
                     let action = match button {
+                        crate::plugins::stream::RemoteButton::Follow => {
+                            if self.session.state.follow {
+                                AppAction::FollowOff
+                            } else {
+                                AppAction::FollowOn
+                            }
+                        }
                         crate::plugins::stream::RemoteButton::Orientation => {
                             AppAction::CycleOrientation
                         }
@@ -754,12 +761,12 @@ impl<'ttf> Plotter<'ttf> {
         {
             self.session.on_boat(boat, now);
             self.session.update_pilot_navigation();
-            self.send_nmea_apb(false);
             self.dirty = true;
         }
         if self.session.expire_boat(now) {
             self.dirty = true;
         }
+        self.send_nmea_navigation(false);
 
         self.fire_long_press();
 
@@ -899,7 +906,7 @@ impl<'ttf> Plotter<'ttf> {
             self.import_dialog.open(kind, &self.session.export_dir);
         } else {
             self.session.execute_action(action);
-            self.send_nmea_apb(true);
+            self.send_nmea_navigation(true);
         }
         #[cfg(not(target_os = "linux"))]
         if action == AppAction::Update {
@@ -936,13 +943,13 @@ impl<'ttf> Plotter<'ttf> {
             self.import_dialog.open(kind, &self.session.export_dir);
         } else {
             self.session.execute_action(action);
-            self.send_nmea_apb(true);
+            self.send_nmea_navigation(true);
         }
         self.dirty = true;
     }
 
-    fn send_nmea_apb(&mut self, force: bool) {
-        let Some(sentence) = self.session.nmea_apb_sentence() else {
+    fn send_nmea_navigation(&mut self, force: bool) {
+        let Some(sentence) = self.session.nmea_navigation_sentences() else {
             return;
         };
         let now = Instant::now();

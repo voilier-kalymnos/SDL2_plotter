@@ -128,10 +128,14 @@ fn run_server(address: String, receiver: mpsc::Receiver<String>, stop: Arc<Atomi
 
     let mut stream = None;
     let mut latest = None;
+    let mut pending = None;
     while !stop.load(Ordering::Relaxed) {
         loop {
             match receiver.try_recv() {
-                Ok(sentence) => latest = Some(sentence),
+                Ok(sentence) => {
+                    latest = Some(sentence.clone());
+                    pending = Some(sentence);
+                }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => return,
             }
@@ -139,6 +143,13 @@ fn run_server(address: String, receiver: mpsc::Receiver<String>, stop: Arc<Atomi
         if stream.is_none() {
             match listener.accept() {
                 Ok((candidate, peer)) => {
+                    if let Err(error) = candidate.set_nonblocking(false) {
+                        crate::diagnostics::record(
+                            "WARN",
+                            format!("Sortie NMEA: mode bloquant impossible: {error}"),
+                        );
+                        continue;
+                    }
                     if let Err(error) = candidate.set_write_timeout(Some(WRITE_TIMEOUT)) {
                         crate::diagnostics::record(
                             "WARN",
@@ -147,6 +158,17 @@ fn run_server(address: String, receiver: mpsc::Receiver<String>, stop: Arc<Atomi
                     }
                     crate::diagnostics::record("INFO", format!("Sortie NMEA connectée par {peer}"));
                     stream = Some(candidate);
+                    if let (Some(candidate), Some(sentence)) = (stream.as_mut(), latest.as_ref()) {
+                        if let Err(error) = candidate.write_all(sentence.as_bytes()) {
+                            crate::diagnostics::record(
+                                "WARN",
+                                format!("Sortie NMEA interrompue: {error}"),
+                            );
+                            stream = None;
+                        } else {
+                            pending = None;
+                        }
+                    }
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
                 Err(error) => crate::diagnostics::record(
@@ -155,7 +177,7 @@ fn run_server(address: String, receiver: mpsc::Receiver<String>, stop: Arc<Atomi
                 ),
             }
         }
-        if let (Some(candidate), Some(sentence)) = (stream.as_mut(), latest.take()) {
+        if let (Some(candidate), Some(sentence)) = (stream.as_mut(), pending.take()) {
             if let Err(error) = candidate.write_all(sentence.as_bytes()) {
                 crate::diagnostics::record("WARN", format!("Sortie NMEA interrompue: {error}"));
                 stream = None;
@@ -180,6 +202,39 @@ pub(crate) fn apb_sentence(bearing_deg: f64, waypoint_id: usize) -> String {
         "GPAPB,A,A,0.00,L,N,V,V,{bearing_deg:.1},T,WP{},{bearing_deg:.1},T,{bearing_deg:.1},T",
         waypoint_id + 1
     );
+    sentence(body)
+}
+
+pub(crate) fn rmb_sentence(
+    distance_nm: f64,
+    bearing_deg: f64,
+    destination: (f64, f64),
+    waypoint_id: usize,
+) -> String {
+    let (longitude, latitude) = destination;
+    let (latitude, north) = coordinate(latitude, 2);
+    let (longitude, east) = coordinate(longitude, 3);
+    let north_south = if north { "N" } else { "S" };
+    let east_west = if east { "E" } else { "W" };
+    let body = format!(
+        "GPRMB,A,0.00,L,,WP{},{latitude},{north_south},{longitude},{east_west},{distance_nm:.2},{bearing_deg:.1},0.0,A,A",
+        waypoint_id + 1,
+    );
+    sentence(body)
+}
+
+fn coordinate(value: f64, degrees_width: usize) -> (String, bool) {
+    let positive = value >= 0.0;
+    let absolute = value.abs();
+    let degrees = absolute.trunc();
+    let minutes = (absolute - degrees) * 60.0;
+    (
+        format!("{degrees:0width$}{minutes:07.4}", width = degrees_width),
+        positive,
+    )
+}
+
+fn sentence(body: String) -> String {
     let checksum = body.bytes().fold(0u8, |checksum, byte| checksum ^ byte);
     format!("${body}*{checksum:02X}\r\n")
 }
@@ -194,6 +249,15 @@ mod tests {
         assert_eq!(
             sentence,
             "$GPAPB,A,A,0.00,L,N,V,V,123.4,T,WP3,123.4,T,123.4,T*12\r\n"
+        );
+    }
+
+    #[test]
+    fn rmb_sentence_formats_destination_coordinates_and_checksum() {
+        let sentence = rmb_sentence(12.34, 123.4, (-123.1773333, 49.286), 2);
+        assert_eq!(
+            sentence,
+            "$GPRMB,A,0.00,L,,WP3,4917.1600,N,12310.6400,W,12.34,123.4,0.0,A,A*65\r\n"
         );
     }
 }

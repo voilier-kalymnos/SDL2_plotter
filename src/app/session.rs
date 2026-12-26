@@ -272,7 +272,7 @@ impl Session {
 
     /// Returns the true rhumb-line bearing to the selected waypoint.
     pub fn pilot_heading_command(&self) -> Option<f64> {
-        if !self.state.goto || !self.boat.position_valid {
+        if !self.state.goto || !valid_boat_position(&self.boat) {
             return None;
         }
         self.route
@@ -286,6 +286,32 @@ impl Session {
         Some(crate::plugins::nmea_output::apb_sentence(
             heading,
             self.state.nav_id,
+        ))
+    }
+
+    /// Returns an RMB sentence for the active waypoint.
+    pub fn nmea_rmb_sentence(&self) -> Option<String> {
+        if !self.state.goto || !valid_boat_position(&self.boat) {
+            return None;
+        }
+        let (distance_nm, bearing_deg, _) = self
+            .route
+            .calc_route_mn_from_boat(self.state.nav_id, self.boat.position())?;
+        let destination = self.route.active_waypoint_position(self.state.nav_id)?;
+        Some(crate::plugins::nmea_output::rmb_sentence(
+            distance_nm,
+            bearing_deg,
+            destination,
+            self.state.nav_id,
+        ))
+    }
+
+    /// Returns the APB and RMB sentences for the active waypoint.
+    pub fn nmea_navigation_sentences(&self) -> Option<String> {
+        Some(format!(
+            "{}{}",
+            self.nmea_apb_sentence()?,
+            self.nmea_rmb_sentence()?
         ))
     }
 
