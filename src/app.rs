@@ -345,6 +345,7 @@ impl<'ttf> Plotter<'ttf> {
             config.plugins.ais,
             config.plugins.track,
             config.plugins.magnetic,
+            config.plugins.gps_speed,
         )
         .map_err(anyhow::Error::msg)?;
         let buttombar = buttombar::Buttombar::new(ttf_context, width, height, &config.fonts)

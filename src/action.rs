@@ -2,6 +2,7 @@
 //! are all translated into one of these; `Session::execute_action` is the
 //! single place that acts on them.
 
+use crate::plugins::gps_speed::CogMode;
 use crate::Mode;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -64,6 +65,7 @@ pub enum AppAction {
     CentreOnBoat,
     /// Own-boat bearings in magnetic, or back to true.
     ToggleMagnetic,
+    SetCogMode(CogMode),
 }
 
 impl AppAction {
@@ -117,6 +119,7 @@ impl AppAction {
             Self::CycleOrientation => "CycleOrientation",
             Self::CentreOnBoat => "CentreOnBoat",
             Self::ToggleMagnetic => "ToggleMagnetic",
+            Self::SetCogMode(_) => "SetCogMode",
         }
     }
 }

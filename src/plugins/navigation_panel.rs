@@ -7,6 +7,7 @@ use std::f64::consts::TAU;
 
 use crate::boat::BoatState;
 use crate::config::{FontConfig, InputSource};
+use crate::plugins::gps_speed::CogMode;
 use crate::screen::{draw_text, TextAlign};
 
 const PANEL_WIDTH_RATIO: f32 = 0.20;
@@ -54,6 +55,7 @@ impl<'ttf> NavigationPanel<'ttf> {
         screen_width: u32,
         screen_height: u32,
         boat: &BoatState,
+        cog_mode: CogMode,
         route_message: &str,
     ) -> Result<(), String> {
         let width = (screen_width as f32 * PANEL_WIDTH_RATIO) as u32;
@@ -144,6 +146,19 @@ impl<'ttf> NavigationPanel<'ttf> {
             Rect::new(12, metric_top as i32, metric_width, METRIC_HEIGHT),
             TextAlign::Left,
         )?;
+        draw_text(
+            canvas,
+            &self.font,
+            cog_mode_label(cog_mode),
+            Rect::new(
+                half_width.saturating_sub(32) as i32,
+                (metric_top + 2) as i32,
+                64,
+                METRIC_LABEL_HEIGHT,
+            ),
+            TextAlign::Centered,
+            VALUE_COLOR,
+        )?;
         draw_metric(
             canvas,
             &self.font,
@@ -232,6 +247,14 @@ fn source_label(source: &InputSource) -> &'static str {
         InputSource::Gpsd => "GPSD",
         InputSource::Nmea2k => "NMEA 2000",
         InputSource::Unknown(_) => "Unknown",
+    }
+}
+
+fn cog_mode_label(mode: CogMode) -> &'static str {
+    match mode {
+        CogMode::Direct => "DIRECT",
+        CogMode::Fast => "FAST",
+        CogMode::Slow => "SLOW",
     }
 }
 

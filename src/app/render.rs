@@ -168,6 +168,7 @@ impl Plotter<'_> {
                         screen.screen_width,
                         screen.screen_height,
                         &self.session.boat,
+                        self.session.cog_mode,
                         &route_message,
                     )
                     .map_err(anyhow::Error::msg)?;

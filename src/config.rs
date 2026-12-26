@@ -596,8 +596,8 @@ impl Default for SignalKPaths {
     fn default() -> Self {
         Self {
             position: "navigation.position".into(),
-            course_over_ground: "navigation.courseOverGroundLastMinute".into(),
-            speed_over_ground: "navigation.speedOverGroundLastMinute".into(),
+            course_over_ground: "navigation.courseOverGroundTrue".into(),
+            speed_over_ground: "navigation.speedOverGround".into(),
             true_wind_speed: "environment.wind.speedTrue".into(),
             true_wind_speed_max: "environment.wind.speedTrue.Max".into(),
             true_wind_angle: "environment.wind.angleTrue".into(),

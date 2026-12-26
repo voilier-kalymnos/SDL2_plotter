@@ -12,8 +12,11 @@ use tokio_tungstenite::{
 
 use crate::boat::{BoatState, FixGuard};
 use crate::config::{HeadingSource, SignalKConfig, SignalKPaths};
+
 use crate::feed::LiveFeed;
 use crate::plugins::ais::AisTarget;
+
+const STANDARD_TRUE_COG_PATH: &str = "navigation.courseOverGroundTrue";
 /// A ping is sent after this long with no message.
 const PING_INTERVAL: Duration = Duration::from_secs(10);
 /// No message for this long (no pong to two pings): reconnect.
@@ -209,6 +212,7 @@ impl SignalKClient {
         let self_paths = [
             self.paths.position.as_str(),
             self.paths.course_over_ground.as_str(),
+            STANDARD_TRUE_COG_PATH,
             self.paths.speed_over_ground.as_str(),
             self.paths.true_wind_speed.as_str(),
             self.paths.true_wind_speed_max.as_str(),
@@ -356,7 +360,10 @@ fn apply_delta_with_source(
                             summary.self_changed = true;
                         }
                     }
-                } else if path == paths.course_over_ground {
+                } else if path == paths.course_over_ground
+                    || (path == STANDARD_TRUE_COG_PATH
+                        && paths.course_over_ground != STANDARD_TRUE_COG_PATH)
+                {
                     if let Some(cog) = val.as_f64().filter(|c| c.is_finite()) {
                         data.course_over_ground = cog.rem_euclid(std::f64::consts::TAU);
                         summary.self_changed = true;
@@ -822,7 +829,7 @@ mod tests {
         );
         assert_eq!(boat.fixed_at, Some(t0));
         let course = json!({"context": "vessels.self", "updates": [{"values": [
-            {"path": "navigation.courseOverGroundLastMinute", "value": 1.5}
+            {"path": "navigation.courseOverGroundTrue", "value": 1.5}
         ]}]});
         apply_delta(
             &mut boat,
@@ -968,7 +975,7 @@ mod tests {
         assert!(!summary.ais_changed);
 
         let course = json!({"context": "vessels.self", "updates": [{"values": [
-            {"path": "navigation.courseOverGroundLastMinute", "value": 1.5}
+            {"path": "navigation.courseOverGroundTrue", "value": 1.5}
         ]}]});
         let summary = apply_delta(
             &mut data,
@@ -1034,8 +1041,8 @@ mod tests {
                 {"path": path, "value": value}
             ]}]})
         };
-        let sog = "navigation.speedOverGroundLastMinute";
-        let cog = "navigation.courseOverGroundLastMinute";
+        let sog = "navigation.speedOverGround";
+        let cog = "navigation.courseOverGroundTrue";
         apply_delta(
             &mut boat,
             &mut FixGuard::default(),

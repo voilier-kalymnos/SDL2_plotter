@@ -7,7 +7,7 @@ url = "192.168.3.2"
 
 [signalk.paths]
 position = "navigation.position"
-course_over_ground = "navigation.courseOverGround"
+course_over_ground = "navigation.courseOverGroundTrue"
 speed_over_ground = "navigation.speedOverGround"
 true_wind_speed = "environment.wind.speedTrue.Average"
 true_wind_speed_max = "environment.wind.speedTrue.Max"

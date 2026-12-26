@@ -293,8 +293,8 @@ url = "192.168.3.2"
 
 [signalk.paths]
 position = "navigation.position"
-course_over_ground = "navigation.courseOverGroundLastMinute"
-speed_over_ground = "navigation.speedOverGroundLastMinute"
+course_over_ground = "navigation.courseOverGroundTrue"
+speed_over_ground = "navigation.speedOverGround"
 heading = "navigation.headingTrue"
 magnetic_variation = "navigation.magneticVariation"
 depth_below_surface = "environment.depth.belowSurface"
@@ -355,7 +355,14 @@ reports. The GPSD server can run on the same computer or on another device.
 ### GPS-derived speed and course
 
 The plotter can calculate speed over ground (SOG) and course over ground (COG)
-from the boat positions. It keeps 30 positions sampled every two seconds.
+from the boat positions. The COG menu offers these averaging windows:
+
+- **Fast (10 s):** 11 positions sampled every second.
+- **Slow (60 s):** 31 positions sampled every two seconds.
+
+The first position is at the start of the window. Therefore, `N` positions
+sampled at a fixed interval cover `N - 1` intervals. Direct mode keeps the SOG
+and COG values supplied by the selected live-data source.
 
 ```toml
 [plugins]

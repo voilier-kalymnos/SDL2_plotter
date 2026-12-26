@@ -17,7 +17,7 @@ use crate::mbtiles_renderer::MBTilesRenderer;
 use crate::mesure::Mesure;
 use crate::plugins::ais::AisTarget;
 use crate::plugins::collision::{CollisionRisk, CollisionThresholds, RiskKind};
-use crate::plugins::gps_speed::PositionSpeed;
+use crate::plugins::gps_speed::{CogMode, PositionSpeed};
 use crate::route::Route;
 use crate::state::State;
 use crate::track::Track;
@@ -41,6 +41,7 @@ pub(crate) struct Session {
     pub boat: BoatState,
     position_speed_enabled: bool,
     position_speed: PositionSpeed,
+    pub(crate) cog_mode: CogMode,
     pub(crate) ais_enabled: bool,
     pub(crate) collision_enabled: bool,
     pub(crate) track_enabled: bool,
@@ -112,6 +113,11 @@ impl Session {
             boat,
             position_speed_enabled,
             position_speed: PositionSpeed::default(),
+            cog_mode: if position_speed_enabled {
+                CogMode::Slow
+            } else {
+                CogMode::Direct
+            },
             ais_enabled,
             collision_enabled,
             track_enabled,
@@ -165,17 +171,20 @@ impl Session {
         log_fix_change(self.boat.position_valid, boat.position_valid);
         let mut boat = boat;
         if valid_boat_position(&boat) {
-            if self.position_speed_enabled {
-                if let Some(motion) = self.position_speed.update(boat.position(), now) {
-                    boat.speed_over_ground = motion.speed_knots * 1852.0 / 3600.0;
-                    boat.course_over_ground = motion.direction_deg.to_radians();
+            match self.cog_mode {
+                CogMode::Direct => self.position_speed.reset(),
+                CogMode::Fast | CogMode::Slow if self.position_speed_enabled => {
+                    if let Some(motion) = self.position_speed.update(boat.position(), now) {
+                        boat.speed_over_ground = motion.speed_knots * 1852.0 / 3600.0;
+                        boat.course_over_ground = motion.direction_deg.to_radians();
+                    }
                 }
-            } else {
-                self.position_speed.reset();
+                CogMode::Fast | CogMode::Slow => self.position_speed.reset(),
             }
         } else {
             self.position_speed.reset();
         }
+
         self.boat = boat;
         // A compass heading becomes true here, where the variation source
         // is chosen: the live one, else the magnetic model.
@@ -191,6 +200,19 @@ impl Session {
         if self.state.follow && valid_boat_position(&boat) {
             self.state.position = Some((boat.longitude, boat.latitude));
         }
+    }
+
+    pub(crate) fn set_cog_mode(&mut self, mode: CogMode) {
+        self.cog_mode = if self.position_speed_enabled {
+            mode
+        } else {
+            CogMode::Direct
+        };
+        self.position_speed = match self.cog_mode {
+            CogMode::Direct => PositionSpeed::default(),
+            CogMode::Slow => PositionSpeed::slow(),
+            CogMode::Fast => PositionSpeed::fast(),
+        };
     }
 
     pub(super) fn request_delete_chart(&mut self, file: &str) {
@@ -898,8 +920,10 @@ fn log_fix_change(was_valid: bool, is_valid: bool) {
 #[cfg(test)]
 mod tests {
     use super::test_support::session;
+    use crate::action::AppAction;
     use crate::boat::BoatState;
     use crate::plugins::ais::{AisTarget, TARGET_TIMEOUT};
+    use crate::plugins::gps_speed::CogMode;
     use std::time::{Duration, Instant};
 
     fn boat_at(lon: f64, lat: f64) -> BoatState {
@@ -1164,6 +1188,49 @@ mod tests {
             !fx.session.boat.position_valid,
             "but the boat state is kept"
         );
+        fx.finish();
+    }
+
+    #[test]
+    fn changing_cog_mode_resets_estimator_and_direct_keeps_source_motion() {
+        let mut fx = session(&[2]);
+        let start = Instant::now();
+        fx.session
+            .execute_action(AppAction::SetCogMode(CogMode::Fast));
+        assert_eq!(fx.session.cog_mode, CogMode::Fast);
+        assert_eq!(
+            fx.session.position_speed.sample_interval(),
+            Duration::from_secs(1)
+        );
+        assert_eq!(fx.session.position_speed.sample_count(), 11);
+
+        for index in 0..9 {
+            let mut boat = boat_at(0.0, index as f64 * 0.001);
+            boat.speed_over_ground = 99.0;
+            boat.course_over_ground = 2.0;
+            boat.fixed_at = Some(start + Duration::from_secs(index));
+            fx.session.on_boat(boat, start + Duration::from_secs(index));
+        }
+        assert_eq!(fx.session.boat.speed_over_ground, 99.0);
+
+        fx.session
+            .execute_action(AppAction::SetCogMode(CogMode::Direct));
+        assert_eq!(fx.session.cog_mode, CogMode::Direct);
+        let mut direct = boat_at(1.0, 1.0);
+        direct.speed_over_ground = 3.0;
+        direct.course_over_ground = 0.7;
+        fx.session.on_boat(direct, start + Duration::from_secs(20));
+        assert_eq!(fx.session.boat.speed_over_ground, 3.0);
+        assert_eq!(fx.session.boat.course_over_ground, 0.7);
+
+        fx.session
+            .execute_action(AppAction::SetCogMode(CogMode::Slow));
+        assert_eq!(fx.session.cog_mode, CogMode::Slow);
+        assert_eq!(
+            fx.session.position_speed.sample_interval(),
+            Duration::from_secs(2)
+        );
+        assert_eq!(fx.session.position_speed.sample_count(), 31);
         fx.finish();
     }
 

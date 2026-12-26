@@ -74,6 +74,7 @@ impl Session {
 
         match action {
             AppAction::SetMode(mode) => self.mode = mode,
+            AppAction::SetCogMode(mode) => self.set_cog_mode(mode),
             AppAction::CycleMode => {
                 self.mode = match self.mode {
                     Mode::EditRoute => Mode::EditWaypoint,

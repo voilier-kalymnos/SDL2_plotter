@@ -1,5 +1,6 @@
 use crate::action::AppAction;
 use crate::config::FontConfig;
+use crate::plugins::gps_speed::CogMode;
 use crate::screen::{draw_text, TextAlign};
 use crate::Mode;
 use sdl2::pixels::Color;
@@ -51,7 +52,12 @@ pub struct Topbar<'ttf> {
 impl MenuBar {
     /// The menu bar. Layers are chosen in the chart manager and photos
     /// with the photo button, so the App menu holds the manager.
-    pub fn new(ais_enabled: bool, track_enabled: bool, magnetic_enabled: bool) -> Self {
+    pub fn new(
+        ais_enabled: bool,
+        track_enabled: bool,
+        magnetic_enabled: bool,
+        gps_speed_enabled: bool,
+    ) -> Self {
         let mut app_entries = vec![
             entry("Chart manager...", AppAction::OpenChartManager),
             entry("Settings...", AppAction::OpenSetup),
@@ -78,6 +84,19 @@ impl MenuBar {
                     entry("Show", AppAction::ShowRoute),
                     entry("Hide", AppAction::HideRoute),
                 ],
+            },
+            Menu {
+                title: "COG",
+                entries: {
+                    let mut entries = vec![entry("Direct", AppAction::SetCogMode(CogMode::Direct))];
+                    if gps_speed_enabled {
+                        entries.extend([
+                            entry("Fast (10 s)", AppAction::SetCogMode(CogMode::Fast)),
+                            entry("Slow (60 s)", AppAction::SetCogMode(CogMode::Slow)),
+                        ]);
+                    }
+                    entries
+                },
             },
             Menu {
                 title: "Waypoints",
@@ -232,8 +251,7 @@ impl MenuBar {
 }
 
 impl<'ttf> Topbar<'ttf> {
-    // Each optional plugin is passed explicitly so disabled features do not
-    // create menu entries or SDL resources.
+    // Optional plugin state controls which entries appear in the menu.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         ttf_context: &'ttf Sdl2TtfContext,
@@ -242,12 +260,18 @@ impl<'ttf> Topbar<'ttf> {
         ais_enabled: bool,
         track_enabled: bool,
         magnetic_enabled: bool,
+        gps_speed_enabled: bool,
     ) -> Result<Self, String> {
         let font = ttf_context.load_font(&font_config.file, font_config.ui_size)?;
         Ok(Topbar {
             font,
             width,
-            bar: MenuBar::new(ais_enabled, track_enabled, magnetic_enabled),
+            bar: MenuBar::new(
+                ais_enabled,
+                track_enabled,
+                magnetic_enabled,
+                gps_speed_enabled,
+            ),
         })
     }
 
@@ -337,12 +361,12 @@ mod tests {
     use super::*;
 
     fn bar() -> MenuBar {
-        MenuBar::new(true, true, true)
+        MenuBar::new(true, true, true, true)
     }
 
     #[test]
     fn panel_actions_are_not_in_the_app_menu() {
-        let bar = MenuBar::new(true, true, true);
+        let bar = MenuBar::new(true, true, true, true);
         assert!(bar.menus[0].entries.iter().all(|entry| {
             !matches!(
                 entry.action,
@@ -400,13 +424,13 @@ mod tests {
 
     #[test]
     fn disabled_ais_plugin_has_no_ais_menu() {
-        let bar = MenuBar::new(false, true, true);
+        let bar = MenuBar::new(false, true, true, true);
         assert!(bar.menus.iter().all(|menu| menu.title != "AIS"));
     }
 
     #[test]
     fn disabled_magnetic_plugin_has_no_magnetic_bearings_entry() {
-        let bar = MenuBar::new(true, true, false);
+        let bar = MenuBar::new(true, true, false, true);
         let orientation = bar
             .menus
             .iter()
@@ -420,8 +444,36 @@ mod tests {
 
     #[test]
     fn disabled_track_plugin_has_no_track_menu() {
-        let bar = MenuBar::new(true, false, true);
+        let bar = MenuBar::new(true, false, true, true);
         assert!(bar.menus.iter().all(|menu| menu.title != "Track"));
+    }
+
+    #[test]
+    fn cog_menu_maps_all_runtime_modes_when_estimator_is_enabled() {
+        let bar = MenuBar::new(true, true, true, true);
+        let cog = bar.menus.iter().find(|menu| menu.title == "COG").unwrap();
+        assert_eq!(
+            cog.entries
+                .iter()
+                .map(|entry| entry.action)
+                .collect::<Vec<_>>(),
+            vec![
+                AppAction::SetCogMode(CogMode::Direct),
+                AppAction::SetCogMode(CogMode::Fast),
+                AppAction::SetCogMode(CogMode::Slow),
+            ]
+        );
+    }
+
+    #[test]
+    fn cog_menu_keeps_direct_when_estimator_is_disabled() {
+        let bar = MenuBar::new(true, true, true, false);
+        let cog = bar.menus.iter().find(|menu| menu.title == "COG").unwrap();
+        assert_eq!(cog.entries.len(), 1);
+        assert_eq!(
+            cog.entries[0].action,
+            AppAction::SetCogMode(CogMode::Direct)
+        );
     }
 
     // Titles sit at x = index * ITEM_WIDTH; "Route" is the second menu.
