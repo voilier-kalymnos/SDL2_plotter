@@ -230,6 +230,11 @@ impl Plotter<'_> {
             self.handle_wifi_event(&event);
             return Ok(());
         }
+        #[cfg(target_os = "linux")]
+        if self.keyboard_dialog.is_open() {
+            self.handle_keyboard_layout_event(&event);
+            return Ok(());
+        }
 
         #[cfg(target_os = "linux")]
         if self.update.is_open() {
@@ -594,6 +599,49 @@ impl Plotter<'_> {
                 Some(crate::app::wifi::DialogResult::Activate) => self.activate_wifi(),
                 Some(crate::app::wifi::DialogResult::Setup) => self.start_wifi_setup(),
                 Some(crate::app::wifi::DialogResult::Connect) => self.submit_wifi(),
+                None => {}
+            },
+            _ => {}
+        }
+        self.dirty = true;
+    }
+
+    #[cfg(target_os = "linux")]
+    fn handle_keyboard_layout_event(&mut self, event: &Event) {
+        match event {
+            Event::KeyDown {
+                keycode: Some(keycode),
+                repeat: false,
+                ..
+            } => match self.keyboard_dialog.key(*keycode) {
+                Some(crate::app::keyboard::DialogResult::Cancel) => {
+                    self.keyboard_dialog.close();
+                }
+                Some(crate::app::keyboard::DialogResult::Apply) => {
+                    if let Some(layout) = self.keyboard_dialog.selected_layout().map(str::to_owned)
+                    {
+                        self.keyboard_dialog.begin_apply();
+                        self.keyboard_worker.apply(layout);
+                    }
+                }
+                None => {}
+            },
+            Event::MouseButtonUp {
+                mouse_btn: sdl2::mouse::MouseButton::Left,
+                x,
+                y,
+                ..
+            } => match self.keyboard_dialog.handle_click(*x, *y) {
+                Some(crate::app::keyboard::DialogResult::Cancel) => {
+                    self.keyboard_dialog.close();
+                }
+                Some(crate::app::keyboard::DialogResult::Apply) => {
+                    if let Some(layout) = self.keyboard_dialog.selected_layout().map(str::to_owned)
+                    {
+                        self.keyboard_dialog.begin_apply();
+                        self.keyboard_worker.apply(layout);
+                    }
+                }
                 None => {}
             },
             _ => {}

@@ -265,6 +265,12 @@ impl Plotter<'_> {
                 .show(&mut screen.canvas)
                 .map_err(anyhow::Error::msg)?;
         }
+        #[cfg(target_os = "linux")]
+        if self.keyboard_dialog.is_open() {
+            self.keyboard_dialog
+                .show(&mut screen.canvas)
+                .map_err(anyhow::Error::msg)?;
+        }
         if self.about_dialog.is_open() {
             self.about_dialog
                 .show(&mut screen.canvas)

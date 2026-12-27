@@ -20,6 +20,7 @@ pub enum AppAction {
     OpenSetup,
     Update,
     OpenWifi,
+    OpenKeyboard,
     About,
     Help,
     /// Minimize the SDL window without stopping the application.
@@ -80,6 +81,7 @@ impl AppAction {
             Self::OpenSetup => "OpenSetup",
             Self::Update => "Update",
             Self::OpenWifi => "OpenWifi",
+            Self::OpenKeyboard => "OpenKeyboard",
             Self::About => "About",
             Self::Help => "Help",
             Self::MinimizeWindow => "MinimizeWindow",

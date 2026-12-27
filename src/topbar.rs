@@ -68,6 +68,8 @@ impl MenuBar {
         app_entries.insert(2, entry("Update...", AppAction::Update));
         #[cfg(target_os = "linux")]
         app_entries.insert(3, entry("Wi-Fi...", AppAction::OpenWifi));
+        #[cfg(target_os = "linux")]
+        app_entries.insert(4, entry("Keyboard...", AppAction::OpenKeyboard));
         let mut menus = vec![
             Menu {
                 title: "App",
@@ -84,19 +86,6 @@ impl MenuBar {
                     entry("Show", AppAction::ShowRoute),
                     entry("Hide", AppAction::HideRoute),
                 ],
-            },
-            Menu {
-                title: "COG",
-                entries: {
-                    let mut entries = vec![entry("Direct", AppAction::SetCogMode(CogMode::Direct))];
-                    if gps_speed_enabled {
-                        entries.extend([
-                            entry("Fast (10 s)", AppAction::SetCogMode(CogMode::Fast)),
-                            entry("Slow (60 s)", AppAction::SetCogMode(CogMode::Slow)),
-                        ]);
-                    }
-                    entries
-                },
             },
             Menu {
                 title: "Waypoints",
@@ -137,6 +126,19 @@ impl MenuBar {
                         entry("Show", AppAction::ShowAis),
                         entry("Hide", AppAction::HideAis),
                         entry("Enable/disable alarm", AppAction::ToggleAisAlarm),
+                    ],
+                },
+            );
+        }
+        if gps_speed_enabled {
+            menus.insert(
+                2,
+                Menu {
+                    title: "COS/SOG",
+                    entries: vec![
+                        entry("Direct", AppAction::SetCogMode(CogMode::Direct)),
+                        entry("Fast (10 s)", AppAction::SetCogMode(CogMode::Fast)),
+                        entry("Slow (60 s)", AppAction::SetCogMode(CogMode::Slow)),
                     ],
                 },
             );
@@ -412,6 +414,15 @@ mod tests {
             .any(|entry| { entry.label == "Wi-Fi..." && entry.action == AppAction::OpenWifi }));
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn app_menu_contains_keyboard_configuration() {
+        let bar = bar();
+        assert!(bar.menus[0].entries.iter().any(|entry| {
+            entry.label == "Keyboard..." && entry.action == AppAction::OpenKeyboard
+        }));
+    }
+
     #[cfg(not(target_os = "linux"))]
     #[test]
     fn app_menu_does_not_contain_wifi_configuration() {
@@ -449,9 +460,13 @@ mod tests {
     }
 
     #[test]
-    fn cog_menu_maps_all_runtime_modes_when_estimator_is_enabled() {
+    fn cos_sog_menu_maps_all_runtime_modes_when_estimator_is_enabled() {
         let bar = MenuBar::new(true, true, true, true);
-        let cog = bar.menus.iter().find(|menu| menu.title == "COG").unwrap();
+        let cog = bar
+            .menus
+            .iter()
+            .find(|menu| menu.title == "COS/SOG")
+            .unwrap();
         assert_eq!(
             cog.entries
                 .iter()
@@ -466,14 +481,9 @@ mod tests {
     }
 
     #[test]
-    fn cog_menu_keeps_direct_when_estimator_is_disabled() {
+    fn cos_sog_menu_is_hidden_when_estimator_is_disabled() {
         let bar = MenuBar::new(true, true, true, false);
-        let cog = bar.menus.iter().find(|menu| menu.title == "COG").unwrap();
-        assert_eq!(cog.entries.len(), 1);
-        assert_eq!(
-            cog.entries[0].action,
-            AppAction::SetCogMode(CogMode::Direct)
-        );
+        assert!(bar.menus.iter().all(|menu| menu.title != "COS/SOG"));
     }
 
     // Titles sit at x = index * ITEM_WIDTH; "Route" is the second menu.

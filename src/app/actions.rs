@@ -88,6 +88,7 @@ impl Session {
             AppAction::OpenSetup => {}
             AppAction::Update => {}
             AppAction::OpenWifi => {}
+            AppAction::OpenKeyboard => {}
             // The window belongs to the shell (`Plotter::execute_action`).
             AppAction::About => {}
             // The window belongs to the shell (`Plotter::execute_action`).

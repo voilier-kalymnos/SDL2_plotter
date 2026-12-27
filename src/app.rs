@@ -25,6 +25,8 @@ mod gesture;
 mod help_dialog;
 mod import_dialog;
 mod input;
+#[cfg(target_os = "linux")]
+mod keyboard;
 mod panel_buttons;
 mod photo_button;
 mod render;
@@ -155,6 +157,10 @@ pub(crate) struct Plotter<'ttf> {
     usb_import_worker: UsbImportWorker,
     wifi_dialog: WifiDialog<'ttf>,
     wifi_worker: WifiWorker,
+    #[cfg(target_os = "linux")]
+    keyboard_dialog: keyboard::Dialog<'ttf>,
+    #[cfg(target_os = "linux")]
+    keyboard_worker: keyboard::Worker,
     chart_directory: PathBuf,
     chart_settings: PathBuf,
     bottom_controls: bottom_controls::BottomControlsView<'ttf>,
@@ -389,6 +395,11 @@ impl<'ttf> Plotter<'ttf> {
         let wifi_dialog = WifiDialog::new(ttf_context, width, height, &config.fonts)
             .map_err(anyhow::Error::msg)?;
         let wifi_worker = WifiWorker::new();
+        #[cfg(target_os = "linux")]
+        let keyboard_dialog = keyboard::Dialog::new(ttf_context, width, height, &config.fonts)
+            .map_err(anyhow::Error::msg)?;
+        #[cfg(target_os = "linux")]
+        let keyboard_worker = keyboard::Worker::new();
         let bottom_controls =
             bottom_controls::BottomControlsView::new(ttf_context, width, height, &config.fonts)
                 .map_err(anyhow::Error::msg)?;
@@ -461,6 +472,10 @@ impl<'ttf> Plotter<'ttf> {
             usb_import_worker,
             wifi_dialog,
             wifi_worker,
+            #[cfg(target_os = "linux")]
+            keyboard_dialog,
+            #[cfg(target_os = "linux")]
+            keyboard_worker,
             chart_directory,
             chart_settings: files.chart_settings,
             bottom_controls,
@@ -544,6 +559,8 @@ impl<'ttf> Plotter<'ttf> {
         self.chart_manager.resize(width, height);
         self.usb_import_dialog.resize(width, height);
         self.wifi_dialog.resize(width, height);
+        #[cfg(target_os = "linux")]
+        self.keyboard_dialog.resize(width, height);
         self.bottom_controls.resize(width, height);
         self.ais_info.resize(height);
         #[cfg(target_os = "linux")]
@@ -822,6 +839,22 @@ impl<'ttf> Plotter<'ttf> {
             }
             self.dirty = true;
         }
+        #[cfg(target_os = "linux")]
+        while let Ok(response) = self.keyboard_worker.responses().try_recv() {
+            match response {
+                keyboard::Response::Listed(result) => self.keyboard_dialog.set_layouts(result),
+                keyboard::Response::Applied(result) => {
+                    let applied = result.is_ok();
+                    self.keyboard_dialog.set_applied(result);
+                    if applied {
+                        self.keyboard_dialog.close();
+                        self.restart_requested = true;
+                        self.session.running = false;
+                    }
+                }
+            }
+            self.dirty = true;
+        }
         self.sound_collision_alarm(now);
         if self.session.renderer.advance_zoom_animation() {
             self.dirty = true;
@@ -880,6 +913,10 @@ impl<'ttf> Plotter<'ttf> {
             self.wifi_worker.status();
             self.topbar.close();
             self.text_input.start();
+        } else if action == AppAction::OpenKeyboard {
+            self.keyboard_dialog.open();
+            self.keyboard_worker.list();
+            self.topbar.close();
         } else if action == AppAction::OpenSetup {
             self.setup_requested = true;
             self.topbar.close();
