@@ -153,6 +153,7 @@ pub struct SignalKPaths {
     pub true_wind_speed: String,
     pub true_wind_speed_max: String,
     pub true_wind_angle: String,
+    pub apparent_wind_angle: String,
     pub depth_below_surface: String,
     /// Legacy true-heading path. New configurations use `input.heading_source`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -374,6 +375,7 @@ impl AppConfig {
                     self.signalk.paths.true_wind_speed.as_str(),
                     self.signalk.paths.true_wind_speed_max.as_str(),
                     self.signalk.paths.true_wind_angle.as_str(),
+                    self.signalk.paths.apparent_wind_angle.as_str(),
                     self.signalk
                         .paths
                         .heading
@@ -601,6 +603,7 @@ impl Default for SignalKPaths {
             true_wind_speed: "environment.wind.speedTrue".into(),
             true_wind_speed_max: "environment.wind.speedTrue.Max".into(),
             true_wind_angle: "environment.wind.angleTrue".into(),
+            apparent_wind_angle: "environment.wind.angleApparent".into(),
             depth_below_surface: "environment.depth.belowSurface".into(),
             heading: None,
             magnetic_variation: "navigation.magneticVariation".into(),

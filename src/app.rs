@@ -1089,19 +1089,7 @@ impl<'ttf> Plotter<'ttf> {
 
     /// Applies a confirmed destructive action and schedules a redraw.
     fn apply_confirmation(&mut self, action: ConfirmAction) {
-        match action {
-            ConfirmAction::EngagePypilot(mode) => {
-                if let Some(client) = &self.pypilot_client {
-                    client.send(crate::plugins::pypilot::Command::Engage(mode));
-                }
-            }
-            ConfirmAction::DisengagePypilot => {
-                if let Some(client) = &self.pypilot_client {
-                    client.send(crate::plugins::pypilot::Command::Disengage);
-                }
-            }
-            action => self.session.apply_confirmation(action),
-        }
+        self.session.apply_confirmation(action);
         self.dirty = true;
     }
 

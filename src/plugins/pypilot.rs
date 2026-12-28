@@ -1,3 +1,4 @@
+use crate::boat::BoatState;
 use crate::config::{FontConfig, PypilotConfig};
 use crate::screen::{draw_text, TextAlign};
 use mdns_sd::{ServiceDaemon, ServiceEvent};
@@ -31,10 +32,10 @@ const MODE_WIND: &str = "wind";
 const MODE_TRUE_WIND: &str = "true wind";
 const MODE_NAV: &str = "nav";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Command {
     AdjustHeading(i32),
-    Engage(&'static str),
+    Engage(&'static str, Option<f64>),
     Disengage,
 }
 
@@ -246,8 +247,11 @@ fn send_command(
             let current = state.heading_command.or(state.heading).unwrap_or(0.0);
             writeln!(stream, "ap.heading_command={}", current + f64::from(delta))?;
         }
-        Command::Engage(mode) => {
-            let heading = state.heading_command.or(state.heading).unwrap_or(0.0);
+        Command::Engage(mode, requested_heading) => {
+            let heading = requested_heading
+                .or(state.heading_command)
+                .or(state.heading)
+                .unwrap_or(0.0);
             writeln!(stream, "ap.heading_command={heading}")?;
             writeln!(stream, "ap.enabled=true")?;
             writeln!(stream, "ap.mode=\"{mode}\"")?;
@@ -258,6 +262,21 @@ fn send_command(
         }
     }
     Ok(())
+}
+
+pub(crate) fn heading_for_mode(mode: &str, boat: &BoatState, fallback: Option<f64>) -> Option<f64> {
+    let radians = match mode {
+        MODE_GPS if boat.position_valid => Some(boat.course_over_ground),
+        MODE_TRUE_WIND => boat.true_wind_angle,
+        MODE_WIND => boat.apparent_wind_angle,
+        _ => fallback,
+    }?;
+    let degrees = radians.to_degrees();
+    Some(if matches!(mode, MODE_WIND | MODE_TRUE_WIND) {
+        (degrees + 180.0).rem_euclid(360.0) - 180.0
+    } else {
+        degrees.rem_euclid(360.0)
+    })
 }
 
 fn set_connected(snapshot: &Arc<RwLock<Snapshot>>, connected: bool, error: Option<String>) {
@@ -427,17 +446,28 @@ impl<'ttf> Panel<'ttf> {
         }
         for (rect, _, mode) in mode_buttons(panel_width(screen_width), TOPBAR_HEIGHT) {
             if rect.contains_point(point) {
-                return Some(Command::Engage(mode));
+                return Some(Command::Engage(mode, None));
             }
         }
         standby_button(panel_width(screen_width), TOPBAR_HEIGHT)
             .contains_point(point)
             .then_some(Command::Disengage)
     }
+
+    pub(crate) fn contains(&self, screen_width: u32, screen_height: u32, x: i32, y: i32) -> bool {
+        panel_contains(screen_width, screen_height, x, y)
+    }
 }
 
 fn panel_width(screen_width: u32) -> u32 {
     (screen_width as f32 * PANEL_WIDTH_RATIO) as u32
+}
+
+fn panel_contains(screen_width: u32, screen_height: u32, x: i32, y: i32) -> bool {
+    x >= 0
+        && x < panel_width(screen_width) as i32
+        && y >= TOPBAR_HEIGHT as i32
+        && y < screen_height.saturating_sub(BOTTOMBAR_HEIGHT) as i32
 }
 
 fn heading_buttons(width: u32, top: u32) -> Vec<(Rect, &'static str, Option<i32>)> {
@@ -572,5 +602,40 @@ mod tests {
     fn headings_are_formatted_as_true_degrees() {
         assert_eq!(format_heading(Some(180.0)), "180°");
         assert_eq!(format_heading(None), "---°");
+    }
+
+    #[test]
+    fn mode_heading_uses_cog_or_wind_angle() {
+        let mut boat = BoatState::default();
+        boat.position_valid = true;
+        boat.course_over_ground = 1.0;
+        boat.true_wind_angle = Some(2.0);
+        boat.apparent_wind_angle = Some(3.0);
+
+        assert_eq!(
+            heading_for_mode(MODE_GPS, &boat, None),
+            Some(1.0_f64.to_degrees())
+        );
+        assert_eq!(
+            heading_for_mode(MODE_TRUE_WIND, &boat, None),
+            Some(2.0_f64.to_degrees())
+        );
+        assert_eq!(
+            heading_for_mode(MODE_WIND, &boat, None),
+            Some(3.0_f64.to_degrees())
+        );
+    }
+
+    #[test]
+    fn panel_contains_only_its_visible_area() {
+        assert!(panel_contains(1000, 800, 10, TOPBAR_HEIGHT as i32));
+        assert!(!panel_contains(1000, 800, 10, 20));
+        assert!(!panel_contains(1000, 800, 250, 200));
+        assert!(!panel_contains(
+            1000,
+            800,
+            10,
+            800 - BOTTOMBAR_HEIGHT as i32
+        ));
     }
 }

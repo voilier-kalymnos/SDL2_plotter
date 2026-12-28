@@ -12,6 +12,7 @@ speed_over_ground = "navigation.speedOverGround"
 true_wind_speed = "environment.wind.speedTrue.Average"
 true_wind_speed_max = "environment.wind.speedTrue.Max"
 true_wind_angle = "environment.wind.angleTrueWater"
+apparent_wind_angle = "environment.wind.angleApparent"
 depth_below_surface = "environment.depth.belowSurface"
 magnetic_variation = "navigation.magneticVariation"
 datetime = "navigation.datetime"
@@ -48,7 +49,7 @@ height = 800
 [fonts]
 file = "assets/Montserrat-Regular.ttf"
 window_size = 28
-ui_size = 16
+ui_size = 18
 label_size = 14
 
 [appearance]

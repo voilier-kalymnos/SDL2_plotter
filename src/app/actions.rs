@@ -365,7 +365,6 @@ impl Session {
                     }
                 }
             }
-            ConfirmAction::EngagePypilot(_) | ConfirmAction::DisengagePypilot => {}
         }
         self.sync_view();
     }

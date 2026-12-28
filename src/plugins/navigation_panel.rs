@@ -10,7 +10,7 @@ use crate::config::{FontConfig, InputSource};
 use crate::plugins::gps_speed::CogMode;
 use crate::screen::{draw_text, TextAlign};
 
-const PANEL_WIDTH_RATIO: f32 = 0.20;
+const PANEL_WIDTH_RATIO: f32 = 0.25;
 const BOTTOM_BAR_HEIGHT: u32 = 32;
 const TITLE_HEIGHT: u32 = 42;
 const POSITION_HEIGHT: u32 = 26;

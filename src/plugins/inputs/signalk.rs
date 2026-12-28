@@ -217,6 +217,7 @@ impl SignalKClient {
             self.paths.true_wind_speed.as_str(),
             self.paths.true_wind_speed_max.as_str(),
             self.paths.true_wind_angle.as_str(),
+            self.paths.apparent_wind_angle.as_str(),
             self.paths.depth_below_surface.as_str(),
             self.heading_path().0,
             self.paths.magnetic_variation.as_str(),
@@ -386,6 +387,11 @@ fn apply_delta_with_source(
                 } else if path == paths.true_wind_angle {
                     if let Some(angle) = val.as_f64().filter(|a| a.is_finite()) {
                         data.true_wind_angle = Some(angle.rem_euclid(std::f64::consts::TAU));
+                        summary.self_changed = true;
+                    }
+                } else if path == paths.apparent_wind_angle {
+                    if let Some(angle) = val.as_f64().filter(|a| a.is_finite()) {
+                        data.apparent_wind_angle = Some(angle.rem_euclid(std::f64::consts::TAU));
                         summary.self_changed = true;
                     }
                 } else if path == paths.depth_below_surface {

@@ -14,7 +14,7 @@ use tokio_tungstenite::tungstenite::{accept, Error as WsError, Message};
 
 const MAX_REMOTE_PAN: i32 = 1_000;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum RemoteCommand {
     Pan(i32, i32),
     ZoomIn,
@@ -84,11 +84,16 @@ fn parse_command(text: &str) -> Result<RemoteCommand, String> {
                 Ok(RemoteCommand::Pypilot(PypilotCommand::AdjustHeading(-1)))
             }
             Some("heading_plus_1") => Ok(RemoteCommand::Pypilot(PypilotCommand::AdjustHeading(1))),
-            Some("compass") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("compass"))),
-            Some("nav") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("nav"))),
-            Some("wind") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("wind"))),
-            Some("true_wind") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("true wind"))),
-            Some("gps") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("gps"))),
+            Some("compass") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage(
+                "compass", None,
+            ))),
+            Some("nav") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("nav", None))),
+            Some("wind") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("wind", None))),
+            Some("true_wind") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage(
+                "true wind",
+                None,
+            ))),
+            Some("gps") => Ok(RemoteCommand::Pypilot(PypilotCommand::Engage("gps", None))),
             Some("standby") => Ok(RemoteCommand::Pypilot(PypilotCommand::Disengage)),
             _ => Err("commande pypilot invalide".to_string()),
         },

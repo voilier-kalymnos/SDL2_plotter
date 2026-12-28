@@ -28,6 +28,8 @@ pub struct BoatState {
     pub true_wind_speed_max: Option<f64>,
     /// True wind angle in radians, clockwise from the bow.
     pub true_wind_angle: Option<f64>,
+    /// Apparent wind angle in radians, clockwise from the bow.
+    pub apparent_wind_angle: Option<f64>,
     /// Depth below the water surface in metres.
     pub depth_below_surface: Option<f64>,
     /// True heading in radians, when a source gives one.
@@ -61,6 +63,7 @@ impl BoatState {
             true_wind_speed: None,
             true_wind_speed_max: None,
             true_wind_angle: None,
+            apparent_wind_angle: None,
             depth_below_surface: None,
             heading: None,
             fixed_at: None,

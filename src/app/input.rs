@@ -11,7 +11,6 @@ use std::time::{Duration, Instant};
 
 use super::bottom_controls::Button;
 use super::chart_manager::{kind_tap, Cell, ChartEdit, Hit, KindTap};
-use super::confirm_dialog::ConfirmAction;
 use super::export_dialog::ExportDialogResult;
 use super::gesture::Gesture;
 use super::import_dialog::ImportDialogResult;
@@ -345,30 +344,84 @@ impl Plotter<'_> {
             return Ok(());
         }
         if self.session.state.pypilot_panel {
-            if let Event::MouseButtonUp {
-                mouse_btn: sdl2::mouse::MouseButton::Left,
-                x,
-                y,
-                ..
-            } = event
-            {
-                if let (Some(panel), Some(client)) = (&self.pypilot_panel, &self.pypilot_client) {
-                    if let Some(command) = panel.command_at(screen.screen_width, x, y) {
-                        match command {
-                            crate::plugins::pypilot::Command::Engage(mode) => self
-                                .session
-                                .confirmation
-                                .request(ConfirmAction::EngagePypilot(mode)),
-                            crate::plugins::pypilot::Command::Disengage => self
-                                .session
-                                .confirmation
-                                .request(ConfirmAction::DisengagePypilot),
-                            command => client.send(command),
+            if self.topbar.is_open() {
+                match event {
+                    Event::MouseMotion { x, y, .. } => {
+                        if let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) {
+                            if self.topbar.motion(x, y) {
+                                self.dirty = true;
+                            }
                         }
-                        self.dirty = true;
                         return Ok(());
                     }
+                    Event::MouseButtonDown {
+                        mouse_btn: sdl2::mouse::MouseButton::Left,
+                        x,
+                        y,
+                        ..
+                    } => {
+                        if let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) {
+                            self.handle_mouse_down(x, y, screen);
+                        }
+                        return Ok(());
+                    }
+                    Event::MouseButtonUp {
+                        mouse_btn: sdl2::mouse::MouseButton::Left,
+                        ..
+                    } => return Ok(()),
+                    _ => {}
                 }
+            }
+            let inside = match event {
+                Event::MouseButtonDown { x, y, .. }
+                | Event::MouseButtonUp { x, y, .. }
+                | Event::MouseMotion { x, y, .. } => {
+                    self.pypilot_panel.as_ref().is_some_and(|panel| {
+                        panel.contains(screen.screen_width, screen.screen_height, x, y)
+                    })
+                }
+                _ => false,
+            };
+            if inside {
+                self.mouse = Mouse::Arrow;
+                if let Event::MouseButtonUp {
+                    mouse_btn: sdl2::mouse::MouseButton::Left,
+                    x,
+                    y,
+                    ..
+                } = event
+                {
+                    if let (Some(panel), Some(client)) = (&self.pypilot_panel, &self.pypilot_client)
+                    {
+                        if let Some(command) = panel.command_at(screen.screen_width, x, y) {
+                            match command {
+                                crate::plugins::pypilot::Command::Engage(mode, _) => {
+                                    let snapshot = client.snapshot();
+                                    let heading = crate::plugins::pypilot::heading_for_mode(
+                                        mode,
+                                        &self.session.boat,
+                                        snapshot.heading_command.or(snapshot.heading),
+                                    );
+                                    if heading.is_some() {
+                                        client.send(crate::plugins::pypilot::Command::Engage(
+                                            mode, heading,
+                                        ));
+                                    } else {
+                                        crate::diagnostics::record(
+                                            "WARN",
+                                            format!(
+                                                "Consigne pypilot indisponible pour le mode {mode}"
+                                            ),
+                                        );
+                                    }
+                                }
+                                command => client.send(command),
+                            }
+                        }
+                    }
+                }
+                self.dirty = true;
+                return Ok(());
             }
         }
 
