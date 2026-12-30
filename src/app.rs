@@ -37,6 +37,7 @@ mod wifi;
 
 pub(crate) use crate::action::AppAction;
 
+use crate::plugins::anchoring_panel::AnchoringPanel;
 use crate::plugins::navigation_panel::NavigationPanel;
 use crate::plugins::pypilot::{Client as PypilotClient, Panel as PypilotPanel};
 use confirm_dialog::ConfirmAction;
@@ -148,6 +149,7 @@ pub(crate) struct Plotter<'ttf> {
     export_dialog: ExportDialog<'ttf>,
     import_dialog: ImportDialog<'ttf>,
     navigation_panel: Option<NavigationPanel<'ttf>>,
+    anchoring_panel: AnchoringPanel<'ttf>,
     pypilot_panel: Option<PypilotPanel<'ttf>>,
     pypilot_client: Option<PypilotClient>,
     nmea_output: Option<crate::plugins::nmea_output::NmeaOutput>,
@@ -186,6 +188,7 @@ pub(crate) struct Plotter<'ttf> {
     /// The alarm last announced: `Some(true)` for a target without motion
     /// data, `Some(false)` for a predicted CPA, `None` for no alarm.
     last_alarm_kind: Option<bool>,
+    last_anchor_alarm: bool,
     setup_requested: bool,
     restart_requested: bool,
 }
@@ -376,6 +379,8 @@ impl<'ttf> Plotter<'ttf> {
         } else {
             None
         };
+        let anchoring_panel = AnchoringPanel::new(ttf_context, &config.fonts, &config.input.source)
+            .map_err(anyhow::Error::msg)?;
         let pypilot_panel = if config.plugins.pypilot {
             Some(PypilotPanel::new(ttf_context, &config.fonts).map_err(anyhow::Error::msg)?)
         } else {
@@ -463,6 +468,7 @@ impl<'ttf> Plotter<'ttf> {
             export_dialog,
             import_dialog,
             navigation_panel,
+            anchoring_panel,
             pypilot_panel,
             pypilot_client,
             nmea_output,
@@ -494,6 +500,7 @@ impl<'ttf> Plotter<'ttf> {
             last_alarm_blink: Instant::now(),
             last_alarm_sound: Instant::now(),
             last_alarm_kind: None,
+            last_anchor_alarm: false,
             setup_requested: false,
             restart_requested: false,
         })
@@ -510,6 +517,7 @@ impl<'ttf> Plotter<'ttf> {
                 if let Some(sound) = &mut self.alarm_sound {
                     sound.beep(uncertain);
                 }
+
                 self.last_alarm_sound = now;
                 crate::diagnostics::record(
                     "WARN",
@@ -528,10 +536,30 @@ impl<'ttf> Plotter<'ttf> {
                 sound.beep(self.session.collision_alarm_is_uncertain());
             }
         }
+
         if active && now.duration_since(self.last_alarm_blink) >= Duration::from_millis(500) {
             self.last_alarm_blink = now;
             self.alarm_blink_on = !self.alarm_blink_on;
             self.dirty = true;
+        }
+    }
+
+    fn sound_anchor_alarm(&mut self, now: Instant) {
+        let active = self.session.anchor_alarm_active();
+        if active != self.last_anchor_alarm {
+            self.last_anchor_alarm = active;
+            if active {
+                if let Some(sound) = &mut self.alarm_sound {
+                    sound.beep(false);
+                }
+                crate::diagnostics::record("WARN", "Alarme de dérive du mouillage");
+            }
+        }
+        if active && now.duration_since(self.last_alarm_sound) >= Duration::from_secs(3) {
+            self.last_alarm_sound = now;
+            if let Some(sound) = &mut self.alarm_sound {
+                sound.beep(false);
+            }
         }
     }
 
@@ -856,6 +884,7 @@ impl<'ttf> Plotter<'ttf> {
             self.dirty = true;
         }
         self.sound_collision_alarm(now);
+        self.sound_anchor_alarm(now);
         if self.session.renderer.advance_zoom_animation() {
             self.dirty = true;
         }

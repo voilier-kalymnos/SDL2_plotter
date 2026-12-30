@@ -1,0 +1,25 @@
+ssh dietpi@sdl2-plotter .local
+password plotter
+
+rsync -R -P map.mbtiles dietpi@sdl2-plotter.local:/home/dietpi/map
+
+ssh-copy-id dietpi@sdl2-plotter.local
+
+sudo systemctl status sdl2-plotter@dietpi.service (stop, start, restart)
+
+for f in /sys/class/drm/card*-*/status; do
+    printf '%s: ' "$f"
+    cat "$f"
+done
+
+sudo usermod -aG video,render,input dietpi
+sudo -u dietpi test -r /dev/dri/card1 && echo "lecture DRM autoris�e" || echo "acc�s DRM refus�"
+
+sudo install -d -o dietpi -g dietpi -m 700 /run/user/$(id -u)
+
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+export SDL_VIDEODRIVER=kmsdrm
+export SDL_KMSDRM_DEVICE_INDEX=1
+export SDL_AUDIODRIVER=dummy
+
+sdl2-plotter

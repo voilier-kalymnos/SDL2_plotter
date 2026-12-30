@@ -22,6 +22,20 @@ impl Plotter<'_> {
             .map_err(|error| error.to_string())
     }
 
+    fn anchor_circle(center: (f64, f64), radius_m: f64) -> Vec<(f64, f64)> {
+        let (lon, lat) = center;
+        let radius_deg = radius_m / crate::gps::EARTH_RADIUS_METERS * 180.0 / std::f64::consts::PI;
+        (0..=72)
+            .map(|step| {
+                let angle = f64::from(step) * 5.0_f64.to_radians();
+                (
+                    lon + radius_deg * angle.sin() / lat.to_radians().cos().max(0.01),
+                    lat + radius_deg * angle.cos(),
+                )
+            })
+            .collect()
+    }
+
     pub(super) fn display(
         &mut self,
         screen: &mut Screen<'_>,
@@ -100,6 +114,18 @@ impl Plotter<'_> {
         if self.session.state.display_waypoint {
             shapes.extend(self.session.waypoints.shapes());
         }
+        if let Some(anchor) = self.session.state.anchor_position {
+            shapes.push(crate::overlay::Shape::Mark(anchor));
+            if self.session.state.anchor_trace_enabled {
+                shapes.push(crate::overlay::Shape::Route(
+                    self.session.state.anchor_trace.clone(),
+                ));
+            }
+            shapes.push(crate::overlay::Shape::Outline(Self::anchor_circle(
+                anchor,
+                self.session.state.anchor_chain_length_m + 10.0,
+            )));
+        }
         if let Some(b) = self.session.highlight {
             shapes.push(crate::overlay::Shape::Outline(vec![
                 (b.west, b.north),
@@ -149,7 +175,21 @@ impl Plotter<'_> {
                     .map_err(anyhow::Error::msg)?;
             }
         }
-        if self.session.state.pypilot_panel {
+        if self.session.state.anchor_panel {
+            self.anchoring_panel
+                .show(
+                    &mut screen.canvas,
+                    screen.screen_width,
+                    screen.screen_height,
+                    &self.session.boat,
+                    self.session.anchor_distance_m(),
+                    self.session.state.anchor_chain_length_m,
+                    self.session.anchor_alarm_active(),
+                    self.session.state.anchor_alarm_enabled,
+                    self.session.state.anchor_trace_enabled,
+                )
+                .map_err(anyhow::Error::msg)?;
+        } else if self.session.state.pypilot_panel {
             if let (Some(panel), Some(client)) = (&self.pypilot_panel, &self.pypilot_client) {
                 panel
                     .show(
@@ -196,6 +236,7 @@ impl Plotter<'_> {
                 .show(&mut screen.canvas, &self.session, None)
                 .map_err(anyhow::Error::msg)?;
         }
+
         screen
             .night_rect(self.bottom_controls.centre_area(), NIGHT_OPACITY)
             .map_err(anyhow::Error::msg)?;

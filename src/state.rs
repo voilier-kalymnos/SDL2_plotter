@@ -30,6 +30,8 @@ pub struct State {
     #[serde(default)]
     pub navigation_panel: bool,
     #[serde(default)]
+    pub anchor_panel: bool,
+    #[serde(default)]
     pub pypilot_panel: bool,
     #[serde(default = "default_ais_alarm_enabled")]
     pub ais_alarm_enabled: bool,
@@ -41,6 +43,16 @@ pub struct State {
     /// Own-boat bearings show magnetic (M) instead of true (T).
     #[serde(default)]
     pub magnetic: bool,
+    #[serde(default)]
+    pub anchor_position: Option<(f64, f64)>,
+    #[serde(default = "default_anchor_chain_length")]
+    pub anchor_chain_length_m: f64,
+    #[serde(default = "default_anchor_alarm_enabled")]
+    pub anchor_alarm_enabled: bool,
+    #[serde(default = "default_anchor_trace_enabled")]
+    pub anchor_trace_enabled: bool,
+    #[serde(default)]
+    pub anchor_trace: Vec<(f64, f64)>,
 }
 
 impl State {
@@ -95,11 +107,17 @@ impl State {
             display_track: true,
             display_ais: true,
             navigation_panel: false,
+            anchor_panel: false,
             pypilot_panel: false,
             ais_alarm_enabled: true,
             course_up: false,
             heading_up: false,
             magnetic: false,
+            anchor_position: None,
+            anchor_chain_length_m: default_anchor_chain_length(),
+            anchor_alarm_enabled: default_anchor_alarm_enabled(),
+            anchor_trace_enabled: default_anchor_trace_enabled(),
+            anchor_trace: Vec::new(),
         }
     }
 
@@ -114,11 +132,34 @@ impl State {
 
     pub fn load<P: AsRef<Path>>(path: P) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let json = fs::read_to_string(path)?;
-        Ok(serde_json::from_str(&json)?)
+        let mut state: Self = serde_json::from_str(&json)?;
+        state.anchor_position = state
+            .anchor_position
+            .filter(|&position| crate::geo_data::valid_position(position));
+        state
+            .anchor_trace
+            .retain(|&position| crate::geo_data::valid_position(position));
+        if !state.anchor_chain_length_m.is_finite() {
+            state.anchor_chain_length_m = default_anchor_chain_length();
+        }
+        state.anchor_chain_length_m = state.anchor_chain_length_m.clamp(1.0, 1000.0);
+        Ok(state)
     }
 }
 
 fn default_ais_alarm_enabled() -> bool {
+    true
+}
+
+fn default_anchor_chain_length() -> f64 {
+    30.0
+}
+
+fn default_anchor_alarm_enabled() -> bool {
+    true
+}
+
+fn default_anchor_trace_enabled() -> bool {
     true
 }
 
@@ -146,6 +187,33 @@ mod tests {
         .unwrap();
 
         assert!(!state.course_up);
+        assert_eq!(state.anchor_chain_length_m, 30.0);
+        assert!(state.anchor_alarm_enabled);
+    }
+
+    #[test]
+    fn invalid_anchor_data_is_discarded_and_chain_is_clamped() {
+        let dir = temp_dir("anchor-validation");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("state.json");
+        std::fs::write(
+            &path,
+            r#"{
+                "follow": false, "goto": false, "map": "chart.mbtiles",
+                "position": null, "zoom": 8, "map_offset": [0, 0], "nav_id": 0,
+                "display_waypoint": true, "display_route": true,
+                "display_track": true, "display_ais": true,
+                "anchor_position": [181.0, 3.0],
+                "anchor_chain_length_m": 5000.0,
+                "anchor_trace": [[26.0, 36.0], [26.0, 91.0]]
+            }"#,
+        )
+        .unwrap();
+        let state = State::load(&path).unwrap();
+        assert!(state.anchor_position.is_none());
+        assert_eq!(state.anchor_chain_length_m, 1000.0);
+        assert_eq!(state.anchor_trace.len(), 1);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     fn temp_dir(tag: &str) -> std::path::PathBuf {

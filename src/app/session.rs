@@ -200,6 +200,45 @@ impl Session {
         if self.state.follow && valid_boat_position(&boat) {
             self.state.position = Some((boat.longitude, boat.latitude));
         }
+        self.update_anchor_trace();
+    }
+
+    pub(crate) fn anchor_distance_m(&self) -> Option<f64> {
+        self.state
+            .anchor_position
+            .filter(|&anchor| crate::geo_data::valid_position(anchor))
+            .filter(|_| valid_boat_position(&self.boat))
+            .map(|anchor| crate::gps::distance_meters(anchor, self.boat.position()))
+    }
+
+    pub(crate) fn anchor_alarm_active(&self) -> bool {
+        self.state.anchor_alarm_enabled
+            && self
+                .anchor_distance_m()
+                .is_some_and(|distance| distance > self.state.anchor_chain_length_m + 10.0)
+    }
+
+    fn update_anchor_trace(&mut self) {
+        if !self.state.anchor_trace_enabled
+            || self.state.anchor_position.is_none()
+            || !valid_boat_position(&self.boat)
+        {
+            return;
+        }
+        let point = self.boat.position();
+        let add = self
+            .state
+            .anchor_trace
+            .last()
+            .is_none_or(|last| crate::gps::distance_meters(*last, point) >= 1.0);
+        if add {
+            self.state.anchor_trace.push(point);
+            const MAX_ANCHOR_TRACE: usize = 2000;
+            if self.state.anchor_trace.len() > MAX_ANCHOR_TRACE {
+                let excess = self.state.anchor_trace.len() - MAX_ANCHOR_TRACE;
+                self.state.anchor_trace.drain(..excess);
+            }
+        }
     }
 
     pub(crate) fn set_cog_mode(&mut self, mode: CogMode) {
@@ -938,6 +977,45 @@ mod tests {
             heading_at: None,
             ..BoatState::default()
         }
+    }
+
+    #[test]
+    fn anchoring_uses_the_boat_position_and_chain_plus_ten_alarm_limit() {
+        let mut fx = session(&[2]);
+        let now = Instant::now();
+        fx.session.on_boat(boat_at(26.0, 36.0), now);
+        fx.session.execute_action(AppAction::SetAnchorAtBoat);
+        assert_eq!(fx.session.state.anchor_position, Some((26.0, 36.0)));
+        assert_eq!(fx.session.state.anchor_chain_length_m, 30.0);
+        assert!(!fx.session.anchor_alarm_active());
+
+        fx.session
+            .on_boat(boat_at(26.001, 36.0), now + Duration::from_secs(1));
+        assert!(fx.session.anchor_distance_m().unwrap() > 80.0);
+        assert!(fx.session.anchor_alarm_active());
+        assert!(fx.session.state.anchor_trace.len() >= 2);
+        fx.finish();
+    }
+
+    #[test]
+    fn opening_the_anchoring_panel_zooms_in_twice_but_closing_does_not_zoom_out() {
+        let mut fx = session(&[2]);
+        fx.session.state.zoom = 2;
+        fx.session.renderer.zoom_to(2);
+        fx.session.sync_view();
+        assert_eq!(fx.session.state.zoom, 2);
+
+        fx.session.execute_action(AppAction::ToggleAnchoringPanel);
+        assert!(fx.session.state.anchor_panel);
+        assert_eq!(fx.session.state.zoom, 4);
+        std::thread::sleep(Duration::from_millis(250));
+        assert!(fx.session.renderer.advance_zoom_animation());
+        assert_eq!(fx.session.renderer.display_zoom(), 4.0);
+
+        fx.session.execute_action(AppAction::ToggleAnchoringPanel);
+        assert!(!fx.session.state.anchor_panel);
+        assert_eq!(fx.session.state.zoom, 4);
+        fx.finish();
     }
 
     #[test]

@@ -100,6 +100,18 @@ impl MenuBar {
                 ],
             },
             Menu {
+                title: "Anchoring",
+                entries: vec![
+                    entry("Panel", AppAction::ToggleAnchoringPanel),
+                    entry("Set at boat", AppAction::SetAnchorAtBoat),
+                    entry("Clear", AppAction::ClearAnchor),
+                    entry("Chain +10 m", AppAction::IncreaseAnchorChain),
+                    entry("Chain -10 m", AppAction::DecreaseAnchorChain),
+                    entry("Enable/disable alarm", AppAction::ToggleAnchorAlarm),
+                    entry("Show/hide trace", AppAction::ToggleAnchorTrace),
+                ],
+            },
+            Menu {
                 title: "Mode",
                 entries: vec![
                     entry("Measurement", AppAction::SetMode(Mode::Measurement)),

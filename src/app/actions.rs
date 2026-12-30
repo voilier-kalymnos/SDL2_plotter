@@ -3,6 +3,7 @@ use chrono::Local;
 use super::confirm_dialog::ConfirmAction;
 use super::export_dialog::ExportKind;
 use super::import_dialog::ImportKind;
+use super::session::valid_boat_position;
 use super::session::Session;
 use super::AppAction;
 use crate::catalogue::Role;
@@ -162,6 +163,44 @@ impl Session {
                 if self.state.navigation_panel {
                     self.state.pypilot_panel = false;
                 }
+            }
+            AppAction::ToggleAnchoringPanel => {
+                let opening = !self.state.anchor_panel;
+                self.state.anchor_panel = opening;
+                if opening {
+                    self.state.navigation_panel = false;
+                    self.state.pypilot_panel = false;
+                    self.zoom_in_for_anchor_panel();
+                }
+            }
+            AppAction::SetAnchorAtBoat => {
+                if valid_boat_position(&self.boat) {
+                    self.state.anchor_position = Some(self.boat.position());
+                    self.state.anchor_trace.clear();
+                    self.state.anchor_trace.push(self.boat.position());
+                    crate::diagnostics::record("INFO", "Mouillage défini à la position du bateau");
+                } else {
+                    crate::diagnostics::record("WARN", "Mouillage impossible sans position valide");
+                }
+            }
+            AppAction::ClearAnchor => {
+                self.state.anchor_position = None;
+                self.state.anchor_trace.clear();
+                crate::diagnostics::record("INFO", "Mouillage effacé");
+            }
+            AppAction::ToggleAnchorAlarm => {
+                self.state.anchor_alarm_enabled = !self.state.anchor_alarm_enabled;
+            }
+            AppAction::ToggleAnchorTrace => {
+                self.state.anchor_trace_enabled = !self.state.anchor_trace_enabled;
+            }
+            AppAction::IncreaseAnchorChain => {
+                self.state.anchor_chain_length_m =
+                    (self.state.anchor_chain_length_m + 10.0).min(1000.0);
+            }
+            AppAction::DecreaseAnchorChain => {
+                self.state.anchor_chain_length_m =
+                    (self.state.anchor_chain_length_m - 10.0).max(1.0);
             }
             AppAction::TogglePypilotPanel => {
                 self.state.pypilot_panel = !self.state.pypilot_panel;
@@ -410,6 +449,13 @@ impl Session {
     fn zoom_to(&mut self, zoom: i32) {
         self.renderer.zoom_to(zoom);
         self.state.zoom = zoom;
+    }
+
+    /// Enlarges the anchoring view even when the current chart has no deeper
+    /// tile. The renderer can overscale its last level for this panel.
+    fn zoom_in_for_anchor_panel(&mut self) {
+        self.anchor_on_visible_center();
+        self.zoom_to(self.state.zoom.saturating_add(2));
     }
 
     pub(super) fn center_map_on_visible_center(&mut self) {
