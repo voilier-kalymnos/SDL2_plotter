@@ -58,6 +58,14 @@ impl<'ttf> AnchoringPanel<'ttf> {
         canvas.draw_rect(panel)?;
         canvas.set_draw_color(Color::RGB(70, 80, 95));
         canvas.fill_rect(Rect::new(0, TOP as i32, panel_width, 42))?;
+        draw_text(
+            canvas,
+            &self.font,
+            "Anchoring",
+            Rect::new(12, TOP as i32 + 6, panel_width.saturating_sub(24), 30),
+            TextAlign::Left,
+            Color::WHITE,
+        )?;
 
         let row = |index: u32| {
             Rect::new(
@@ -67,14 +75,6 @@ impl<'ttf> AnchoringPanel<'ttf> {
                 28,
             )
         };
-        draw_text(
-            canvas,
-            &self.font,
-            "Mouillage",
-            row(0),
-            TextAlign::Left,
-            Color::WHITE,
-        )?;
         draw_text(
             canvas,
             &self.font,

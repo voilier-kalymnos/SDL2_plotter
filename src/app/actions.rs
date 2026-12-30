@@ -453,7 +453,7 @@ impl Session {
 
     /// Enlarges the anchoring view even when the current chart has no deeper
     /// tile. The renderer can overscale its last level for this panel.
-    fn zoom_in_for_anchor_panel(&mut self) {
+    pub(crate) fn zoom_in_for_anchor_panel(&mut self) {
         self.anchor_on_visible_center();
         self.zoom_to(self.state.zoom.saturating_add(2));
     }
@@ -1188,8 +1188,10 @@ $GPRMB,A,0.00,L,,WP1,0000.0000,N,00000.0000,E,60.04,0.0,0.0,A,A*78\r\n"
 
     #[test]
     fn a_chart_says_nothing_about_depths_and_no_chart_here_is_the_overview_map() {
-        let mut fx =
-            session_with_bounded_charts(&[("Isle_Navionics.mbtiles", &[1, 2, 3], "0,0,40,40")]);
+        let mut fx = session_with_bounded_charts(
+            &[("Isle_Navionics.mbtiles", &[1, 2, 3], "0,0,40,40")],
+            false,
+        );
         fx.session.state.follow = false;
         fx.session.state.position = Some((20.0, 20.0));
         fx.session.sync_view();
@@ -1202,11 +1204,14 @@ $GPRMB,A,0.00,L,,WP1,0000.0000,N,00000.0000,E,60.04,0.0,0.0,A,A*78\r\n"
 
     #[test]
     fn a_map_comes_after_the_satellites_and_says_no_depths() {
-        let mut fx = session_with_bounded_charts(&[
-            ("Ocean_Navionics.mbtiles", &[1, 2, 3], "-180,-85,180,85"),
-            ("Isle_OSM.mbtiles", &[1, 2, 3], "0,0,40,40"),
-            ("Isle_BingSat.mbtiles", &[1, 2, 3], "0,0,40,40"),
-        ]);
+        let mut fx = session_with_bounded_charts(
+            &[
+                ("Ocean_Navionics.mbtiles", &[1, 2, 3], "-180,-85,180,85"),
+                ("Isle_OSM.mbtiles", &[1, 2, 3], "0,0,40,40"),
+                ("Isle_BingSat.mbtiles", &[1, 2, 3], "0,0,40,40"),
+            ],
+            false,
+        );
         fx.session.state.follow = false;
         fx.session.state.position = Some((20.0, 20.0));
         fx.session.state.layer = Some("Navionics".into());
@@ -1244,11 +1249,14 @@ $GPRMB,A,0.00,L,,WP1,0000.0000,N,00000.0000,E,60.04,0.0,0.0,A,A*78\r\n"
     /// A world ocean chart and two photos of one island (0..40 E, 0..40 N),
     /// all at levels 1-3, viewed over the island at zoom 3 on the chart.
     fn island() -> super::super::session::test_support::Fixture {
-        let mut fx = session_with_bounded_charts(&[
-            ("Ocean_Navionics.mbtiles", &[1, 2, 3], "-180,-85,180,85"),
-            ("Isle_BingSat.mbtiles", &[1, 2, 3], "0,0,40,40"),
-            ("Isle_GoogleSat.mbtiles", &[1, 2, 3], "0,0,40,40"),
-        ]);
+        let mut fx = session_with_bounded_charts(
+            &[
+                ("Ocean_Navionics.mbtiles", &[1, 2, 3], "-180,-85,180,85"),
+                ("Isle_BingSat.mbtiles", &[1, 2, 3], "0,0,40,40"),
+                ("Isle_GoogleSat.mbtiles", &[1, 2, 3], "0,0,40,40"),
+            ],
+            false,
+        );
         fx.session.state.follow = false;
         fx.session.state.position = Some((20.0, 20.0));
         fx.session.state.layer = Some("Navionics".into());

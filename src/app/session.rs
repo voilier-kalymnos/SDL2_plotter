@@ -158,6 +158,10 @@ impl Session {
         session.state.zoom = session.renderer.zoom();
         // The renderer knows where it is looking before the first event or frame.
         session.sync_view();
+        if session.state.anchor_panel {
+            session.zoom_in_for_anchor_panel();
+            session.sync_view();
+        }
         session
     }
 
@@ -860,21 +864,35 @@ pub(in crate::app) mod test_support {
         session_with_charts(&[("fixture.mbtiles", zooms)])
     }
 
+    pub(in crate::app) fn session_with_anchor_panel(zooms: &[i32]) -> Fixture {
+        session_with_charts_and_anchor_panel(&[("fixture.mbtiles", zooms)], true)
+    }
+
     /// A Session over fixture charts (whole-world tiles at the given zooms)
     /// named as given in `dir/charts`, catalogued, the first one open and
     /// also the default chart.
     pub(in crate::app) fn session_with_charts(charts: &[(&str, &[i32])]) -> Fixture {
+        session_with_charts_and_anchor_panel(charts, false)
+    }
+
+    fn session_with_charts_and_anchor_panel(
+        charts: &[(&str, &[i32])],
+        anchor_panel: bool,
+    ) -> Fixture {
         let bounded: Vec<(&str, &[i32], &str)> = charts
             .iter()
             .map(|&(name, zooms)| (name, zooms, ""))
             .collect();
-        session_with_bounded_charts(&bounded)
+        session_with_bounded_charts(&bounded, anchor_panel)
     }
 
     /// As `session_with_charts`, each file declaring the given `bounds`
     /// metadata ("west,south,east,north"; empty for none), which the
     /// catalogue takes as its coverage.
-    pub(in crate::app) fn session_with_bounded_charts(charts: &[(&str, &[i32], &str)]) -> Fixture {
+    pub(in crate::app) fn session_with_bounded_charts(
+        charts: &[(&str, &[i32], &str)],
+        anchor_panel: bool,
+    ) -> Fixture {
         let dir = std::env::temp_dir().join(format!("plotter-session-{}", unique_name()));
         let chart_dir = dir.join("charts");
         std::fs::create_dir_all(&chart_dir).unwrap();
@@ -891,7 +909,8 @@ pub(in crate::app) mod test_support {
         let chart = chart_dir.join(charts[0].0);
         let chart_str = chart.to_str().unwrap().to_string();
         let catalogue = Catalogue::load(&chart_dir, &dir.join("charts.json"));
-        let state = State::new(dir.join("state.json"), chart_str.clone()).unwrap();
+        let mut state = State::new(dir.join("state.json"), chart_str.clone()).unwrap();
+        state.anchor_panel = anchor_panel;
         let renderer = MBTilesRenderer::new(
             &chart_str,
             state.zoom,
@@ -958,7 +977,7 @@ fn log_fix_change(was_valid: bool, is_valid: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::test_support::session;
+    use super::test_support::{session, session_with_anchor_panel};
     use crate::action::AppAction;
     use crate::boat::BoatState;
     use crate::plugins::ais::{AisTarget, TARGET_TIMEOUT};
@@ -1014,6 +1033,19 @@ mod tests {
 
         fx.session.execute_action(AppAction::ToggleAnchoringPanel);
         assert!(!fx.session.state.anchor_panel);
+        assert_eq!(fx.session.state.zoom, 4);
+        fx.finish();
+    }
+
+    #[test]
+    fn a_persisted_open_anchoring_panel_zooms_once_at_startup() {
+        let mut fx = session_with_anchor_panel(&[2]);
+        assert!(fx.session.state.anchor_panel);
+        assert_eq!(fx.session.state.zoom, 4);
+        assert_eq!(fx.session.renderer.zoom(), 4);
+        assert!((fx.session.renderer.display_zoom() - 2.0).abs() < f64::EPSILON);
+
+        fx.session.sync_view();
         assert_eq!(fx.session.state.zoom, 4);
         fx.finish();
     }
