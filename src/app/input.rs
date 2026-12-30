@@ -487,6 +487,22 @@ impl Plotter<'_> {
                 return Ok(());
             }
         }
+        if self.session.anchor_move_mode {
+            if let Event::MouseButtonUp {
+                mouse_btn: sdl2::mouse::MouseButton::Left,
+                x,
+                y,
+                ..
+            } = event
+            {
+                if let Some(position) = self.session.renderer.view().to_lonlat(Point::new(x, y)) {
+                    self.execute_action(AppAction::SetAnchorAt(position));
+                }
+            }
+            self.mouse = Mouse::Arrow;
+            self.dirty = true;
+            return Ok(());
+        }
 
         match &event {
             Event::KeyDown {

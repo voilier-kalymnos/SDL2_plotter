@@ -171,21 +171,34 @@ impl Session {
                     self.state.navigation_panel = false;
                     self.state.pypilot_panel = false;
                     self.zoom_in_for_anchor_panel();
+                } else {
+                    self.anchor_move_mode = false;
                 }
+            }
+            AppAction::MoveAnchor => {
+                self.anchor_move_mode = true;
+            }
+            AppAction::CancelMoveAnchor => {
+                self.anchor_move_mode = false;
             }
             AppAction::SetAnchorAtBoat => {
                 if valid_boat_position(&self.boat) {
-                    self.state.anchor_position = Some(self.boat.position());
-                    self.state.anchor_trace.clear();
-                    self.state.anchor_trace.push(self.boat.position());
-                    crate::diagnostics::record("INFO", "Mouillage défini à la position du bateau");
+                    self.set_anchor_position(self.boat.position());
                 } else {
                     crate::diagnostics::record("WARN", "Mouillage impossible sans position valide");
+                }
+            }
+            AppAction::SetAnchorAt(position) => {
+                if crate::geo_data::valid_position(position) {
+                    self.set_anchor_position(position);
+                } else {
+                    crate::diagnostics::record("WARN", "Mouillage ignoré: position invalide");
                 }
             }
             AppAction::ClearAnchor => {
                 self.state.anchor_position = None;
                 self.state.anchor_trace.clear();
+                self.anchor_move_mode = false;
                 crate::diagnostics::record("INFO", "Mouillage effacé");
             }
             AppAction::ToggleAnchorAlarm => {

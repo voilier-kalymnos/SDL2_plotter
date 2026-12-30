@@ -78,6 +78,8 @@ pub(crate) struct Session {
     pub export_dir: PathBuf,
     /// How much of the chart drag under way has been applied as a pan.
     pub(super) chart_drag: (i32, i32),
+    /// The next valid chart click places the anchor.
+    pub(crate) anchor_move_mode: bool,
 }
 
 impl Session {
@@ -106,6 +108,7 @@ impl Session {
         }
         let mut session = Session {
             chart_drag: (0, 0),
+            anchor_move_mode: false,
             renderer,
             state,
             mode: Mode::default(),
@@ -220,6 +223,14 @@ impl Session {
             && self
                 .anchor_distance_m()
                 .is_some_and(|distance| distance > self.state.anchor_chain_length_m + 10.0)
+    }
+
+    pub(crate) fn set_anchor_position(&mut self, position: (f64, f64)) {
+        self.state.anchor_position = Some(position);
+        self.state.anchor_trace.clear();
+        self.state.anchor_trace.push(position);
+        self.anchor_move_mode = false;
+        crate::diagnostics::record("INFO", "Mouillage défini à la position choisie");
     }
 
     fn update_anchor_trace(&mut self) {
@@ -1013,6 +1024,51 @@ mod tests {
         assert!(fx.session.anchor_distance_m().unwrap() > 80.0);
         assert!(fx.session.anchor_alarm_active());
         assert!(fx.session.state.anchor_trace.len() >= 2);
+        fx.finish();
+    }
+
+    #[test]
+    fn anchor_move_mode_can_be_canceled_without_changing_anchor() {
+        let mut fx = session(&[2]);
+        fx.session.state.anchor_position = Some((26.0, 36.0));
+        fx.session.state.anchor_trace = vec![(26.0, 36.0)];
+
+        fx.session.execute_action(AppAction::MoveAnchor);
+        assert!(fx.session.anchor_move_mode);
+        fx.session.execute_action(AppAction::CancelMoveAnchor);
+
+        assert!(!fx.session.anchor_move_mode);
+        assert_eq!(fx.session.state.anchor_position, Some((26.0, 36.0)));
+        assert_eq!(fx.session.state.anchor_trace, vec![(26.0, 36.0)]);
+        fx.finish();
+    }
+
+    #[test]
+    fn anchor_move_places_at_valid_coordinates_and_reseeds_trace() {
+        let mut fx = session(&[2]);
+        fx.session.state.anchor_position = Some((26.0, 36.0));
+        fx.session.state.anchor_trace = vec![(26.0, 36.0), (26.0001, 36.0)];
+
+        fx.session.execute_action(AppAction::MoveAnchor);
+        fx.session
+            .execute_action(AppAction::SetAnchorAt((27.0, 37.0)));
+
+        assert!(!fx.session.anchor_move_mode);
+        assert_eq!(fx.session.state.anchor_position, Some((27.0, 37.0)));
+        assert_eq!(fx.session.state.anchor_trace, vec![(27.0, 37.0)]);
+        fx.finish();
+    }
+
+    #[test]
+    fn invalid_anchor_move_coordinate_keeps_existing_anchor_and_mode() {
+        let mut fx = session(&[2]);
+        fx.session.state.anchor_position = Some((26.0, 36.0));
+        fx.session.execute_action(AppAction::MoveAnchor);
+        fx.session
+            .execute_action(AppAction::SetAnchorAt((181.0, 36.0)));
+
+        assert!(fx.session.anchor_move_mode);
+        assert_eq!(fx.session.state.anchor_position, Some((26.0, 36.0)));
         fx.finish();
     }
 

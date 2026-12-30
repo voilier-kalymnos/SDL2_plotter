@@ -40,6 +40,7 @@ impl<'ttf> AnchoringPanel<'ttf> {
         boat: &BoatState,
         distance_m: Option<f64>,
         chain_m: f64,
+        move_mode: bool,
         alarm: bool,
         alarm_enabled: bool,
         trace_enabled: bool,
@@ -124,17 +125,22 @@ impl<'ttf> AnchoringPanel<'ttf> {
         let (drop, raise) = Self::anchor_button_rects(panel_width);
         show_button(canvas, &self.font, drop, "Drop")?;
         show_button(canvas, &self.font, raise, "Raise")?;
+        let (move_anchor, cancel) = Self::move_button_rects(panel_width);
+        show_button(canvas, &self.font, move_anchor, "Move anchor")?;
+        show_button(canvas, &self.font, cancel, "Cancel")?;
         draw_text(
             canvas,
             &self.font,
-            if alarm {
+            if move_mode {
+                "Click chart to move anchor"
+            } else if alarm {
                 "ALARME DE DÉRIVE"
             } else if alarm_enabled {
                 "Alarme : active"
             } else {
                 "Alarme : inactive"
             },
-            row(6),
+            row(7),
             TextAlign::Left,
             if alarm {
                 Color::RGB(255, 100, 80)
@@ -149,7 +155,7 @@ impl<'ttf> AnchoringPanel<'ttf> {
                 "Trace : {}",
                 if trace_enabled { "active" } else { "inactive" }
             ),
-            row(7),
+            row(8),
             TextAlign::Left,
             Color::RGB(180, 190, 205),
         )?;
@@ -161,7 +167,7 @@ impl<'ttf> AnchoringPanel<'ttf> {
                 format_wind(boat.true_wind_speed),
                 format_wind_angle(boat.true_wind_angle)
             ),
-            row(8),
+            row(9),
             TextAlign::Left,
             Color::RGB(180, 190, 205),
         )?;
@@ -191,7 +197,15 @@ impl<'ttf> AnchoringPanel<'ttf> {
             } else if raise.contains_point((x, y)) {
                 Some(AppAction::ClearAnchor)
             } else {
-                None
+                let (move_anchor, cancel) =
+                    Self::move_button_rects((width as f32 * WIDTH_RATIO) as u32);
+                if move_anchor.contains_point((x, y)) {
+                    Some(AppAction::MoveAnchor)
+                } else if cancel.contains_point((x, y)) {
+                    Some(AppAction::CancelMoveAnchor)
+                } else {
+                    None
+                }
             }
         }
     }
@@ -202,6 +216,10 @@ impl<'ttf> AnchoringPanel<'ttf> {
 
     fn anchor_button_rects(panel_width: u32) -> (Rect, Rect) {
         Self::button_rects(panel_width, 5)
+    }
+
+    fn move_button_rects(panel_width: u32) -> (Rect, Rect) {
+        Self::button_rects(panel_width, 6)
     }
 
     fn button_rects(panel_width: u32, row: u32) -> (Rect, Rect) {
@@ -288,6 +306,20 @@ mod tests {
         assert_eq!(
             AnchoringPanel::action_at(width, 130, y),
             Some(AppAction::ClearAnchor)
+        );
+    }
+
+    #[test]
+    fn move_buttons_map_to_move_and_cancel_actions() {
+        let width = 640;
+        let y = 32 + 48 + 6 * 32 + 10;
+        assert_eq!(
+            AnchoringPanel::action_at(width, 20, y),
+            Some(AppAction::MoveAnchor)
+        );
+        assert_eq!(
+            AnchoringPanel::action_at(width, 130, y),
+            Some(AppAction::CancelMoveAnchor)
         );
     }
 }
