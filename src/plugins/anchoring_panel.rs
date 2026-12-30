@@ -121,6 +121,9 @@ impl<'ttf> AnchoringPanel<'ttf> {
         let (decrease, increase) = Self::chain_button_rects(panel_width);
         show_button(canvas, &self.font, decrease, "-10 m")?;
         show_button(canvas, &self.font, increase, "+10 m")?;
+        let (drop, raise) = Self::anchor_button_rects(panel_width);
+        show_button(canvas, &self.font, drop, "Drop")?;
+        show_button(canvas, &self.font, raise, "Raise")?;
         draw_text(
             canvas,
             &self.font,
@@ -131,7 +134,7 @@ impl<'ttf> AnchoringPanel<'ttf> {
             } else {
                 "Alarme : inactive"
             },
-            row(5),
+            row(6),
             TextAlign::Left,
             if alarm {
                 Color::RGB(255, 100, 80)
@@ -146,7 +149,7 @@ impl<'ttf> AnchoringPanel<'ttf> {
                 "Trace : {}",
                 if trace_enabled { "active" } else { "inactive" }
             ),
-            row(6),
+            row(7),
             TextAlign::Left,
             Color::RGB(180, 190, 205),
         )?;
@@ -158,7 +161,7 @@ impl<'ttf> AnchoringPanel<'ttf> {
                 format_wind(boat.true_wind_speed),
                 format_wind_angle(boat.true_wind_angle)
             ),
-            row(7),
+            row(8),
             TextAlign::Left,
             Color::RGB(180, 190, 205),
         )?;
@@ -182,15 +185,30 @@ impl<'ttf> AnchoringPanel<'ttf> {
         } else if increase.contains_point((x, y)) {
             Some(AppAction::IncreaseAnchorChain)
         } else {
-            None
+            let (drop, raise) = Self::anchor_button_rects((width as f32 * WIDTH_RATIO) as u32);
+            if drop.contains_point((x, y)) {
+                Some(AppAction::SetAnchorAtBoat)
+            } else if raise.contains_point((x, y)) {
+                Some(AppAction::ClearAnchor)
+            } else {
+                None
+            }
         }
     }
 
     fn chain_button_rects(panel_width: u32) -> (Rect, Rect) {
+        Self::button_rects(panel_width, 4)
+    }
+
+    fn anchor_button_rects(panel_width: u32) -> (Rect, Rect) {
+        Self::button_rects(panel_width, 5)
+    }
+
+    fn button_rects(panel_width: u32, row: u32) -> (Rect, Rect) {
         let left = 12;
         let available = panel_width.saturating_sub(24) as i32;
         let button_width = ((available - BUTTON_GAP) / 2).max(1) as u32;
-        let y = (TOP + 48 + 4 * 32) as i32;
+        let y = (TOP + 48 + row * 32) as i32;
         (
             Rect::new(left, y, button_width, BUTTON_HEIGHT),
             Rect::new(
@@ -256,6 +274,20 @@ mod tests {
         assert_eq!(
             AnchoringPanel::action_at(width, 130, 32 + 48 + 4 * 32 + 10),
             Some(AppAction::IncreaseAnchorChain)
+        );
+    }
+
+    #[test]
+    fn anchor_buttons_map_to_drop_and_raise_actions() {
+        let width = 640;
+        let y = 32 + 48 + 5 * 32 + 10;
+        assert_eq!(
+            AnchoringPanel::action_at(width, 20, y),
+            Some(AppAction::SetAnchorAtBoat)
+        );
+        assert_eq!(
+            AnchoringPanel::action_at(width, 130, y),
+            Some(AppAction::ClearAnchor)
         );
     }
 }
