@@ -1,3 +1,4 @@
+use crate::action::AppAction;
 use crate::boat::BoatState;
 use crate::config::{FontConfig, InputSource};
 use crate::screen::{draw_text, TextAlign};
@@ -9,6 +10,8 @@ use sdl2::ttf::{Font, Sdl2TtfContext};
 const WIDTH_RATIO: f32 = 0.28;
 const TOP: u32 = crate::topbar::HEIGHT;
 const BOTTOM: u32 = 32;
+const BUTTON_GAP: i32 = 8;
+const BUTTON_HEIGHT: u32 = 30;
 
 pub(crate) struct AnchoringPanel<'ttf> {
     font: Font<'ttf, 'static>,
@@ -115,6 +118,9 @@ impl<'ttf> AnchoringPanel<'ttf> {
             TextAlign::Left,
             Color::WHITE,
         )?;
+        let (decrease, increase) = Self::chain_button_rects(panel_width);
+        show_button(canvas, &self.font, decrease, "-10 m")?;
+        show_button(canvas, &self.font, increase, "+10 m")?;
         draw_text(
             canvas,
             &self.font,
@@ -125,7 +131,7 @@ impl<'ttf> AnchoringPanel<'ttf> {
             } else {
                 "Alarme : inactive"
             },
-            row(4),
+            row(5),
             TextAlign::Left,
             if alarm {
                 Color::RGB(255, 100, 80)
@@ -140,7 +146,7 @@ impl<'ttf> AnchoringPanel<'ttf> {
                 "Trace : {}",
                 if trace_enabled { "active" } else { "inactive" }
             ),
-            row(5),
+            row(6),
             TextAlign::Left,
             Color::RGB(180, 190, 205),
         )?;
@@ -152,12 +158,62 @@ impl<'ttf> AnchoringPanel<'ttf> {
                 format_wind(boat.true_wind_speed),
                 format_wind_angle(boat.true_wind_angle)
             ),
-            row(6),
+            row(7),
             TextAlign::Left,
             Color::RGB(180, 190, 205),
         )?;
         Ok(())
     }
+
+    pub(crate) fn contains(width: u32, height: u32, x: i32, y: i32) -> bool {
+        Rect::new(
+            0,
+            TOP as i32,
+            (width as f32 * WIDTH_RATIO) as u32,
+            height.saturating_sub(TOP + BOTTOM),
+        )
+        .contains_point((x, y))
+    }
+
+    pub(crate) fn action_at(width: u32, x: i32, y: i32) -> Option<AppAction> {
+        let (decrease, increase) = Self::chain_button_rects((width as f32 * WIDTH_RATIO) as u32);
+        if decrease.contains_point((x, y)) {
+            Some(AppAction::DecreaseAnchorChain)
+        } else if increase.contains_point((x, y)) {
+            Some(AppAction::IncreaseAnchorChain)
+        } else {
+            None
+        }
+    }
+
+    fn chain_button_rects(panel_width: u32) -> (Rect, Rect) {
+        let left = 12;
+        let available = panel_width.saturating_sub(24) as i32;
+        let button_width = ((available - BUTTON_GAP) / 2).max(1) as u32;
+        let y = (TOP + 48 + 4 * 32) as i32;
+        (
+            Rect::new(left, y, button_width, BUTTON_HEIGHT),
+            Rect::new(
+                left + button_width as i32 + BUTTON_GAP,
+                y,
+                button_width,
+                BUTTON_HEIGHT,
+            ),
+        )
+    }
+}
+
+fn show_button(
+    canvas: &mut WindowCanvas,
+    font: &Font<'_, 'static>,
+    rect: Rect,
+    label: &str,
+) -> Result<(), String> {
+    canvas.set_draw_color(Color::RGBA(50, 60, 75, 230));
+    canvas.fill_rect(rect)?;
+    canvas.set_draw_color(Color::RGB(180, 190, 205));
+    canvas.draw_rect(rect)?;
+    draw_text(canvas, font, label, rect, TextAlign::Centered, Color::WHITE)
 }
 
 fn source_label(source: &InputSource) -> &'static str {
@@ -183,4 +239,23 @@ fn format_wind_angle(angle: Option<f64>) -> String {
         || "--".into(),
         |radians| format!("{:.0}°", radians.to_degrees()),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AnchoringPanel;
+    use crate::action::AppAction;
+
+    #[test]
+    fn chain_buttons_map_to_chain_actions() {
+        let width = 640;
+        assert_eq!(
+            AnchoringPanel::action_at(width, 20, 32 + 48 + 4 * 32 + 10),
+            Some(AppAction::DecreaseAnchorChain)
+        );
+        assert_eq!(
+            AnchoringPanel::action_at(width, 130, 32 + 48 + 4 * 32 + 10),
+            Some(AppAction::IncreaseAnchorChain)
+        );
+    }
 }

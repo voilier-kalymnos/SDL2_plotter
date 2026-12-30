@@ -424,6 +424,69 @@ impl Plotter<'_> {
                 return Ok(());
             }
         }
+        if self.session.state.anchor_panel {
+            if self.topbar.is_open() {
+                match event {
+                    Event::MouseMotion { x, y, .. } => {
+                        if let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) {
+                            if self.topbar.motion(x, y) {
+                                self.dirty = true;
+                            }
+                        }
+                        return Ok(());
+                    }
+                    Event::MouseButtonDown {
+                        mouse_btn: sdl2::mouse::MouseButton::Left,
+                        x,
+                        y,
+                        ..
+                    } => {
+                        if let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) {
+                            self.handle_mouse_down(x, y, screen);
+                        }
+                        return Ok(());
+                    }
+                    Event::MouseButtonUp {
+                        mouse_btn: sdl2::mouse::MouseButton::Left,
+                        ..
+                    } => return Ok(()),
+                    _ => {}
+                }
+            }
+            let inside = match event {
+                Event::MouseButtonDown { x, y, .. }
+                | Event::MouseButtonUp { x, y, .. }
+                | Event::MouseMotion { x, y, .. } => {
+                    crate::plugins::anchoring_panel::AnchoringPanel::contains(
+                        screen.screen_width,
+                        screen.screen_height,
+                        x,
+                        y,
+                    )
+                }
+                _ => false,
+            };
+            if inside {
+                self.mouse = Mouse::Arrow;
+                if let Event::MouseButtonUp {
+                    mouse_btn: sdl2::mouse::MouseButton::Left,
+                    x,
+                    y,
+                    ..
+                } = event
+                {
+                    if let Some(action) = crate::plugins::anchoring_panel::AnchoringPanel::action_at(
+                        screen.screen_width,
+                        x,
+                        y,
+                    ) {
+                        self.execute_action(action);
+                    }
+                }
+                self.dirty = true;
+                return Ok(());
+            }
+        }
 
         match &event {
             Event::KeyDown {

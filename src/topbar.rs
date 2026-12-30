@@ -105,8 +105,6 @@ impl MenuBar {
                     entry("Panel", AppAction::ToggleAnchoringPanel),
                     entry("Set at boat", AppAction::SetAnchorAtBoat),
                     entry("Clear", AppAction::ClearAnchor),
-                    entry("Chain +10 m", AppAction::IncreaseAnchorChain),
-                    entry("Chain -10 m", AppAction::DecreaseAnchorChain),
                     entry("Enable/disable alarm", AppAction::ToggleAnchorAlarm),
                     entry("Show/hide trace", AppAction::ToggleAnchorTrace),
                 ],
@@ -385,6 +383,17 @@ mod tests {
             !matches!(
                 entry.action,
                 AppAction::ToggleNavigationPanel | AppAction::TogglePypilotPanel
+            )
+        }));
+        let anchoring = bar
+            .menus
+            .iter()
+            .find(|menu| menu.title == "Anchoring")
+            .unwrap();
+        assert!(anchoring.entries.iter().all(|entry| {
+            !matches!(
+                entry.action,
+                AppAction::IncreaseAnchorChain | AppAction::DecreaseAnchorChain
             )
         }));
     }
