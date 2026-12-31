@@ -232,7 +232,11 @@ impl Session {
     }
 
     pub(crate) fn navigation_track_visible(&self) -> bool {
-        self.track_enabled && self.state.display_track && self.state.anchor_position.is_none()
+        self.track_enabled && self.state.display_track
+    }
+
+    pub(crate) fn navigation_track_recording_enabled(&self) -> bool {
+        self.track_enabled && self.state.anchor_position.is_none()
     }
 
     pub(crate) fn set_anchor_position(&mut self, position: (f64, f64)) {
@@ -1054,15 +1058,18 @@ mod tests {
     }
 
     #[test]
-    fn navigation_track_hides_while_anchored_and_returns_after_raise() {
+    fn navigation_track_stays_visible_but_recording_pauses_while_anchored() {
         let mut fx = session(&[2]);
         assert!(fx.session.navigation_track_visible());
+        assert!(fx.session.navigation_track_recording_enabled());
 
         fx.session.state.anchor_position = Some((26.0, 36.0));
-        assert!(!fx.session.navigation_track_visible());
+        assert!(fx.session.navigation_track_visible());
+        assert!(!fx.session.navigation_track_recording_enabled());
 
         fx.session.execute_action(AppAction::ClearAnchor);
         assert!(fx.session.navigation_track_visible());
+        assert!(fx.session.navigation_track_recording_enabled());
         fx.finish();
     }
 

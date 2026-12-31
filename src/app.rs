@@ -797,12 +797,14 @@ impl<'ttf> Plotter<'ttf> {
         // redraw when it says so. The rules live on Track and Session.
         let now = Instant::now();
         while let Ok(position) = self.live.track.try_recv() {
-            if self.session.track_enabled && self.session.track.record(position, now) {
+            if self.session.navigation_track_recording_enabled()
+                && self.session.track.record(position, now)
+            {
                 stats.track_updates += 1;
                 self.dirty = true;
             }
         }
-        if self.session.track_enabled {
+        if self.session.navigation_track_recording_enabled() {
             self.session.track.tick(now);
         }
 
