@@ -42,7 +42,6 @@ impl<'ttf> AnchoringPanel<'ttf> {
         chain_m: f64,
         move_mode: bool,
         alarm: bool,
-        trace_enabled: bool,
     ) -> Result<(), String> {
         let panel_width = (width as f32 * WIDTH_RATIO) as u32;
         let panel = Rect::new(
@@ -127,36 +126,24 @@ impl<'ttf> AnchoringPanel<'ttf> {
         let (move_anchor, cancel) = Self::move_button_rects(panel_width);
         show_button(canvas, &self.font, move_anchor, "Move anchor")?;
         show_button(canvas, &self.font, cancel, "Cancel")?;
+        let detail_row = if move_mode {
+            draw_text(
+                canvas,
+                &self.font,
+                "Click chart to move anchor",
+                row(7),
+                TextAlign::Left,
+                Color::RGB(180, 200, 210),
+            )?;
+            8
+        } else {
+            7
+        };
         draw_text(
             canvas,
             &self.font,
-            if move_mode {
-                "Click chart to move anchor"
-            } else if alarm {
-                if distance_m.is_none() {
-                    "ALARME : POSITION INDISPONIBLE"
-                } else {
-                    "ALARME DE DÉRIVE"
-                }
-            } else {
-                "Alarme : automatique"
-            },
-            row(7),
-            TextAlign::Left,
-            if alarm {
-                Color::RGB(255, 100, 80)
-            } else {
-                Color::RGB(180, 200, 210)
-            },
-        )?;
-        draw_text(
-            canvas,
-            &self.font,
-            &format!(
-                "Trace : {}",
-                if trace_enabled { "active" } else { "inactive" }
-            ),
-            row(8),
+            &format!("DEPTH : {}", format_depth(boat.depth_below_surface)),
+            row(detail_row),
             TextAlign::Left,
             Color::RGB(180, 190, 205),
         )?;
@@ -168,7 +155,7 @@ impl<'ttf> AnchoringPanel<'ttf> {
                 format_wind(boat.true_wind_speed),
                 format_wind_angle(boat.true_wind_angle)
             ),
-            row(9),
+            row(detail_row + 1),
             TextAlign::Left,
             Color::RGB(180, 190, 205),
         )?;
@@ -271,6 +258,10 @@ fn format_wind(speed: Option<f64>) -> String {
     )
 }
 
+fn format_depth(depth: Option<f64>) -> String {
+    depth.map_or_else(|| "--".into(), |depth| format!("{depth:.1} m"))
+}
+
 fn format_wind_angle(angle: Option<f64>) -> String {
     angle.map_or_else(
         || "--".into(),
@@ -322,5 +313,11 @@ mod tests {
             AnchoringPanel::action_at(width, 130, y),
             Some(AppAction::CancelMoveAnchor)
         );
+    }
+
+    #[test]
+    fn depth_format_matches_navigation_panel() {
+        assert_eq!(super::format_depth(Some(12.34)), "12.3 m");
+        assert_eq!(super::format_depth(None), "--");
     }
 }
