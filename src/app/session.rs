@@ -80,6 +80,8 @@ pub(crate) struct Session {
     pub(super) chart_drag: (i32, i32),
     /// The next valid chart click places the anchor.
     pub(crate) anchor_move_mode: bool,
+    /// Boat positions recorded after the current anchor was set.
+    pub(crate) anchor_trace: Vec<(f64, f64)>,
 }
 
 impl Session {
@@ -109,6 +111,7 @@ impl Session {
         let mut session = Session {
             chart_drag: (0, 0),
             anchor_move_mode: false,
+            anchor_trace: Vec::new(),
             renderer,
             state,
             mode: Mode::default(),
@@ -230,31 +233,26 @@ impl Session {
 
     pub(crate) fn set_anchor_position(&mut self, position: (f64, f64)) {
         self.state.anchor_position = Some(position);
-        self.state.anchor_trace.clear();
-        self.state.anchor_trace.push(position);
+        self.anchor_trace.clear();
         self.anchor_move_mode = false;
         crate::diagnostics::record("INFO", "Mouillage défini à la position choisie");
     }
 
     fn update_anchor_trace(&mut self) {
-        if !self.state.anchor_trace_enabled
-            || self.state.anchor_position.is_none()
-            || !valid_boat_position(&self.boat)
-        {
+        if self.state.anchor_position.is_none() || !valid_boat_position(&self.boat) {
             return;
         }
         let point = self.boat.position();
         let add = self
-            .state
             .anchor_trace
             .last()
             .is_none_or(|last| crate::gps::distance_meters(*last, point) >= 1.0);
         if add {
-            self.state.anchor_trace.push(point);
+            self.anchor_trace.push(point);
             const MAX_ANCHOR_TRACE: usize = 2000;
-            if self.state.anchor_trace.len() > MAX_ANCHOR_TRACE {
-                let excess = self.state.anchor_trace.len() - MAX_ANCHOR_TRACE;
-                self.state.anchor_trace.drain(..excess);
+            if self.anchor_trace.len() > MAX_ANCHOR_TRACE {
+                let excess = self.anchor_trace.len() - MAX_ANCHOR_TRACE;
+                self.anchor_trace.drain(..excess);
             }
         }
     }
@@ -1021,6 +1019,7 @@ mod tests {
         fx.session.execute_action(AppAction::SetAnchorAtBoat);
         assert_eq!(fx.session.state.anchor_position, Some(anchor));
         assert_eq!(fx.session.state.anchor_chain_length_m, 30.0);
+        assert!(fx.session.anchor_trace.is_empty());
         assert!(!fx.session.anchor_alarm_active());
 
         let at_radius = crate::gps::destination_point(anchor, 30.0, 0.0);
@@ -1031,14 +1030,14 @@ mod tests {
         assert!((fx.session.anchor_distance_m().unwrap() - 30.0).abs() < 0.001);
         assert!(!fx.session.anchor_alarm_active());
 
-        let beyond_radius = crate::gps::destination_point(anchor, 30.1, 0.0);
+        let beyond_radius = crate::gps::destination_point(anchor, 35.0, 0.0);
         fx.session.on_boat(
             boat_at(beyond_radius.0, beyond_radius.1),
             now + Duration::from_secs(2),
         );
         assert!(fx.session.anchor_distance_m().unwrap() > 30.0);
         assert!(fx.session.anchor_alarm_active());
-        assert!(fx.session.state.anchor_trace.len() >= 2);
+        assert_eq!(fx.session.anchor_trace.len(), 2);
         fx.finish();
     }
 
@@ -1075,7 +1074,7 @@ mod tests {
     fn anchor_move_mode_can_be_canceled_without_changing_anchor() {
         let mut fx = session(&[2]);
         fx.session.state.anchor_position = Some((26.0, 36.0));
-        fx.session.state.anchor_trace = vec![(26.0, 36.0)];
+        fx.session.anchor_trace = vec![(26.0, 36.0)];
 
         fx.session.execute_action(AppAction::MoveAnchor);
         assert!(fx.session.anchor_move_mode);
@@ -1083,7 +1082,7 @@ mod tests {
 
         assert!(!fx.session.anchor_move_mode);
         assert_eq!(fx.session.state.anchor_position, Some((26.0, 36.0)));
-        assert_eq!(fx.session.state.anchor_trace, vec![(26.0, 36.0)]);
+        assert_eq!(fx.session.anchor_trace, vec![(26.0, 36.0)]);
         fx.finish();
     }
 
@@ -1091,7 +1090,7 @@ mod tests {
     fn anchor_move_places_at_valid_coordinates_and_reseeds_trace() {
         let mut fx = session(&[2]);
         fx.session.state.anchor_position = Some((26.0, 36.0));
-        fx.session.state.anchor_trace = vec![(26.0, 36.0), (26.0001, 36.0)];
+        fx.session.anchor_trace = vec![(26.0, 36.0), (26.0001, 36.0)];
 
         fx.session.execute_action(AppAction::MoveAnchor);
         fx.session
@@ -1099,7 +1098,7 @@ mod tests {
 
         assert!(!fx.session.anchor_move_mode);
         assert_eq!(fx.session.state.anchor_position, Some((27.0, 37.0)));
-        assert_eq!(fx.session.state.anchor_trace, vec![(27.0, 37.0)]);
+        assert!(fx.session.anchor_trace.is_empty());
         fx.finish();
     }
 

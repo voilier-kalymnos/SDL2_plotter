@@ -101,10 +101,7 @@ impl MenuBar {
             },
             Menu {
                 title: "Anchoring",
-                entries: vec![
-                    entry("Panel", AppAction::ToggleAnchoringPanel),
-                    entry("Show/hide trace", AppAction::ToggleAnchorTrace),
-                ],
+                entries: vec![entry("Panel", AppAction::ToggleAnchoringPanel)],
             },
             Menu {
                 title: "Mode",
@@ -387,6 +384,7 @@ mod tests {
             .iter()
             .find(|menu| menu.title == "Anchoring")
             .unwrap();
+        assert_eq!(anchoring.entries.len(), 1);
         assert!(anchoring.entries.iter().all(|entry| {
             !matches!(
                 entry.action,

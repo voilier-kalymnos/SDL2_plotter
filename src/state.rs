@@ -47,10 +47,6 @@ pub struct State {
     pub anchor_position: Option<(f64, f64)>,
     #[serde(default = "default_anchor_chain_length")]
     pub anchor_chain_length_m: f64,
-    #[serde(default = "default_anchor_trace_enabled")]
-    pub anchor_trace_enabled: bool,
-    #[serde(default)]
-    pub anchor_trace: Vec<(f64, f64)>,
 }
 
 impl State {
@@ -113,8 +109,6 @@ impl State {
             magnetic: false,
             anchor_position: None,
             anchor_chain_length_m: default_anchor_chain_length(),
-            anchor_trace_enabled: default_anchor_trace_enabled(),
-            anchor_trace: Vec::new(),
         }
     }
 
@@ -133,9 +127,6 @@ impl State {
         state.anchor_position = state
             .anchor_position
             .filter(|&position| crate::geo_data::valid_position(position));
-        state
-            .anchor_trace
-            .retain(|&position| crate::geo_data::valid_position(position));
         if !state.anchor_chain_length_m.is_finite() {
             state.anchor_chain_length_m = default_anchor_chain_length();
         }
@@ -150,10 +141,6 @@ fn default_ais_alarm_enabled() -> bool {
 
 fn default_anchor_chain_length() -> f64 {
     30.0
-}
-
-fn default_anchor_trace_enabled() -> bool {
-    true
 }
 
 #[cfg(test)]
@@ -204,7 +191,6 @@ mod tests {
         let state = State::load(&path).unwrap();
         assert!(state.anchor_position.is_none());
         assert_eq!(state.anchor_chain_length_m, 1000.0);
-        assert_eq!(state.anchor_trace.len(), 1);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -230,6 +216,8 @@ mod tests {
         state.save(&path).unwrap();
         state.zoom = 12;
         state.save(&path).unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(!saved.contains("anchor_trace"));
 
         let loaded = State::load(&path).unwrap();
         assert_eq!(loaded.zoom, 12);

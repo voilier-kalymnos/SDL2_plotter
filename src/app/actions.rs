@@ -197,12 +197,9 @@ impl Session {
             }
             AppAction::ClearAnchor => {
                 self.state.anchor_position = None;
-                self.state.anchor_trace.clear();
+                self.anchor_trace.clear();
                 self.anchor_move_mode = false;
                 crate::diagnostics::record("INFO", "Mouillage effacé");
-            }
-            AppAction::ToggleAnchorTrace => {
-                self.state.anchor_trace_enabled = !self.state.anchor_trace_enabled;
             }
             AppAction::IncreaseAnchorChain => {
                 self.state.anchor_chain_length_m =

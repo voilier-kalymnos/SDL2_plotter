@@ -110,9 +110,9 @@ impl Plotter<'_> {
         }
         if let Some(anchor) = self.session.state.anchor_position {
             shapes.push(crate::overlay::Shape::Mark(anchor));
-            if self.session.state.anchor_trace_enabled {
+            if !self.session.anchor_trace.is_empty() {
                 shapes.push(crate::overlay::Shape::Route(
-                    self.session.state.anchor_trace.clone(),
+                    self.session.anchor_trace.clone(),
                 ));
             }
             shapes.push(crate::overlay::Shape::AnchorCircle(Self::anchor_circle(
