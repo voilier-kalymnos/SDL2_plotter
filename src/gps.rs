@@ -34,6 +34,30 @@ pub fn distance_meters(a: (f64, f64), b: (f64, f64)) -> f64 {
     EARTH_RADIUS_METERS * central_angle(a, b)
 }
 
+/// Point reached from `origin` after travelling `distance_meters` on a
+/// spherical Earth at the given initial bearing.
+pub fn destination_point(
+    origin: (f64, f64),
+    distance_meters: f64,
+    bearing_degrees: f64,
+) -> (f64, f64) {
+    let (lon, lat) = origin;
+    let latitude = lat.to_radians();
+    let bearing = bearing_degrees.to_radians();
+    let angular_distance = distance_meters / EARTH_RADIUS_METERS;
+    let sin_lat = latitude.sin();
+    let cos_lat = latitude.cos();
+    let sin_distance = angular_distance.sin();
+    let cos_distance = angular_distance.cos();
+    let destination_lat = (sin_lat * cos_distance + cos_lat * sin_distance * bearing.cos()).asin();
+    let delta_lon = (bearing.sin() * sin_distance * cos_lat)
+        .atan2(cos_distance - sin_lat * destination_lat.sin());
+    (
+        wrap180(lon + delta_lon.to_degrees()),
+        destination_lat.to_degrees(),
+    )
+}
+
 /// Initial bearing in degrees (0..360, clockwise from true north) from `a` to `b`.
 pub fn bearing_deg(a: (f64, f64), b: (f64, f64)) -> f64 {
     let (lon1, lat1) = a;

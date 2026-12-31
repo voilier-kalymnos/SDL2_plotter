@@ -23,16 +23,8 @@ impl Plotter<'_> {
     }
 
     fn anchor_circle(center: (f64, f64), radius_m: f64) -> Vec<(f64, f64)> {
-        let (lon, lat) = center;
-        let radius_deg = radius_m / crate::gps::EARTH_RADIUS_METERS * 180.0 / std::f64::consts::PI;
         (0..=72)
-            .map(|step| {
-                let angle = f64::from(step) * 5.0_f64.to_radians();
-                (
-                    lon + radius_deg * angle.sin() / lat.to_radians().cos().max(0.01),
-                    lat + radius_deg * angle.cos(),
-                )
-            })
+            .map(|step| crate::gps::destination_point(center, radius_m, f64::from(step) * 5.0))
             .collect()
     }
 
@@ -61,6 +53,7 @@ impl Plotter<'_> {
         if self.session.mode == Mode::Measurement {
             shapes.extend(self.session.mesure.shapes(self.session.bearing_variation()));
         }
+
         if self.session.state.display_route {
             let navigation = self
                 .session
@@ -69,6 +62,7 @@ impl Plotter<'_> {
                 .then(|| (self.session.state.nav_id, self.session.boat.position()));
             shapes.extend(self.session.route.shapes(self.session.mode, navigation));
         }
+
         shapes.extend(self.session.boat.shape());
         if self.session.ais_enabled && self.session.state.display_ais {
             let collision_positions: Vec<_> = self
@@ -387,5 +381,49 @@ impl Plotter<'_> {
         }
         self.buttombar
             .show(&mut screen.canvas, chart, "", &message_right);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Plotter;
+    use crate::gps::distance_meters;
+    use crate::mbtiles_renderer::ChartView;
+
+    #[test]
+    fn anchor_circle_has_the_alarm_radius_at_high_latitude() {
+        let center = (18.0, 60.0);
+        let radius = 40.0;
+        let points = Plotter::anchor_circle(center, radius);
+
+        for point in points {
+            assert!(
+                (distance_meters(center, point) - radius).abs() < 0.001,
+                "circle point {point:?} is {:.6} m from the anchor",
+                distance_meters(center, point)
+            );
+        }
+    }
+
+    #[test]
+    fn anchor_circle_projects_as_a_constant_screen_radius() {
+        let center = (18.0, 60.0);
+        let view = ChartView::centred_on(center, 12.0, 0.0, 1200, 800);
+        let centre = view.to_pixel(center);
+        let radii: Vec<_> = Plotter::anchor_circle(center, 40.0)
+            .iter()
+            .map(|&point| {
+                let pixel = view.to_pixel(point);
+                let dx = f64::from(pixel.x - centre.x);
+                let dy = f64::from(pixel.y - centre.y);
+                (dx * dx + dy * dy).sqrt()
+            })
+            .collect();
+        let minimum = radii.iter().copied().fold(f64::INFINITY, f64::min);
+        let maximum = radii.iter().copied().fold(0.0, f64::max);
+        assert!(
+            maximum - minimum <= 2.0,
+            "projected circle varies from {minimum:.1} to {maximum:.1} pixels"
+        );
     }
 }
