@@ -137,37 +137,61 @@ impl Plotter<'_> {
         let chart = self.session.chart_status();
         let route_message = self.navigation_message();
         self.display_buttombar(screen, &chart);
-        if self.session.collision_enabled && !self.session.state.ais_alarm_enabled {
+        let collision_alarm =
+            if self.session.collision_enabled && !self.session.state.ais_alarm_enabled {
+                Some(("AIS Alarm disable".to_string(), false))
+            } else if self.session.collision_enabled {
+                self.session.collision_risks.first().map(|first| {
+                    let risk = self
+                        .session
+                        .collision_risks
+                        .iter()
+                        .find(|risk| {
+                            risk.kind == crate::plugins::collision::RiskKind::ProximityUncertain
+                        })
+                        .unwrap_or(first);
+                    let uncertain =
+                        risk.kind == crate::plugins::collision::RiskKind::ProximityUncertain;
+                    let message = if uncertain {
+                        format!(
+                            "PROXIMITE AIS INCERTAINE : {} — distance {:.2} NM",
+                            risk.target, risk.cpa_nm
+                        )
+                    } else {
+                        format!(
+                            "ALERTE COLLISION : {} — CPA {:.2} NM / TCPA {:.0} min",
+                            risk.target, risk.cpa_nm, risk.tcpa_minutes
+                        )
+                    };
+                    (message, uncertain)
+                })
+            } else {
+                None
+            };
+        let anchor_alarm = self.session.anchor_alarm_active().then(|| {
+            self.session.anchor_distance_m().map_or_else(
+                || "ALERTE MOUILLAGE : POSITION BATEAU INDISPONIBLE".to_string(),
+                |distance| {
+                    format!(
+                        "ALERTE MOUILLAGE : DERIVE — distance {:.1} m / rayon {:.0} m",
+                        distance, self.session.state.anchor_chain_length_m
+                    )
+                },
+            )
+        });
+        if collision_alarm.is_some() || anchor_alarm.is_some() {
+            let uncertain = collision_alarm
+                .as_ref()
+                .is_some_and(|(_, uncertain)| *uncertain);
+            let message = match (anchor_alarm, collision_alarm) {
+                (Some(anchor), Some((collision, _))) => format!("{anchor} | {collision}"),
+                (Some(anchor), None) => anchor,
+                (None, Some((collision, _))) => collision,
+                (None, None) => unreachable!(),
+            };
             screen
-                .show_collision_alarm("AIS Alarm disable", false)
+                .show_collision_alarm(&message, uncertain)
                 .map_err(anyhow::Error::msg)?;
-        } else if self.session.collision_enabled {
-            if let Some(first) = self.session.collision_risks.first() {
-                let risk = self
-                    .session
-                    .collision_risks
-                    .iter()
-                    .find(|risk| {
-                        risk.kind == crate::plugins::collision::RiskKind::ProximityUncertain
-                    })
-                    .unwrap_or(first);
-                let uncertain =
-                    risk.kind == crate::plugins::collision::RiskKind::ProximityUncertain;
-                let message = if uncertain {
-                    format!(
-                        "PROXIMITE AIS INCERTAINE : {} — distance {:.2} NM",
-                        risk.target, risk.cpa_nm
-                    )
-                } else {
-                    format!(
-                        "ALERTE COLLISION : {} — CPA {:.2} NM / TCPA {:.0} min",
-                        risk.target, risk.cpa_nm, risk.tcpa_minutes
-                    )
-                };
-                screen
-                    .show_collision_alarm(&message, uncertain)
-                    .map_err(anyhow::Error::msg)?;
-            }
         }
         if self.session.state.anchor_panel {
             self.anchoring_panel
