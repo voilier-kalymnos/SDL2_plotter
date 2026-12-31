@@ -347,7 +347,7 @@ impl<'ttf> Screen<'ttf> {
                     let _ = self.show_track(points);
                 }
                 Draw::Trace(points) => {
-                    let _ = self.show_track(points);
+                    let _ = self.show_trace(points);
                 }
                 Draw::Boat {
                     at,
@@ -820,6 +820,19 @@ impl<'ttf> Screen<'ttf> {
         self.canvas.draw_lines(pts)
     }
 
+    /// A thin clipped anchor trace. Geographic points can project far outside
+    /// the screen, so do not pass them directly to SDL.
+    fn show_trace(&mut self, pts: &[Point]) -> Result<(), String> {
+        let color = configured_color(self.appearance.track_color);
+        for segment in pts.windows(2) {
+            let Some(((ax, ay), (bx, by))) = self.clip().segment_i16(segment[0], segment[1]) else {
+                continue;
+            };
+            self.canvas.thick_line(ax, ay, bx, by, 1, gfx(color))?;
+        }
+        Ok(())
+    }
+
     /// A closed outline, two pixels wide so it shows on any chart. Each
     /// side goes through `show_line`, which clips before any `i16`.
     fn show_outline(&mut self, points: &[Point]) -> Result<(), String> {
@@ -862,7 +875,7 @@ impl<'ttf> Screen<'ttf> {
                 let by = f64::from(b.y);
                 if (ay <= scan_y && scan_y < by) || (by <= scan_y && scan_y < ay) {
                     let t = (scan_y - ay) / (by - ay);
-                    intersections.push(f64::from(a.x) + t * f64::from(b.x - a.x));
+                    intersections.push(f64::from(a.x) + t * (f64::from(b.x) - f64::from(a.x)));
                 }
             }
             intersections.sort_by(f64::total_cmp);
