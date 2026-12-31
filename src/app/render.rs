@@ -115,7 +115,7 @@ impl Plotter<'_> {
                     self.session.state.anchor_trace.clone(),
                 ));
             }
-            shapes.push(crate::overlay::Shape::Outline(Self::anchor_circle(
+            shapes.push(crate::overlay::Shape::AnchorCircle(Self::anchor_circle(
                 anchor,
                 self.session.state.anchor_chain_length_m,
             )));

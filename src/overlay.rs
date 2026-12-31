@@ -61,6 +61,8 @@ pub enum Shape {
     MeasureLine((f64, f64), (f64, f64)),
     /// A closed outline through positions: a chart's coverage.
     Outline(Vec<(f64, f64)>),
+    /// The anchor's filled safety circle and outline.
+    AnchorCircle(Vec<(f64, f64)>),
     /// Free text anchored at a position, offset in pixels.
     Label {
         at: (f64, f64),
@@ -98,6 +100,7 @@ pub enum Draw {
     Mark(Point),
     Line(Point, Point),
     Outline(Vec<Point>),
+    AnchorCircle(Vec<Point>),
     Text {
         at: Point,
         text: String,
@@ -227,6 +230,13 @@ pub fn plan(view: &ChartView, shapes: &[Shape]) -> Vec<Draw> {
             Shape::Outline(points) => {
                 if points.len() >= 2 {
                     draws.push(Draw::Outline(
+                        points.iter().map(|&p| view.to_pixel(p)).collect(),
+                    ));
+                }
+            }
+            Shape::AnchorCircle(points) => {
+                if points.len() >= 3 {
+                    draws.push(Draw::AnchorCircle(
                         points.iter().map(|&p| view.to_pixel(p)).collect(),
                     ));
                 }
@@ -678,6 +688,20 @@ mod tests {
             panic!("{draws:?}");
         };
         assert_eq!(points.len(), 4, "the off-screen corner too");
+    }
+
+    #[test]
+    fn an_anchor_circle_is_planned_as_a_filled_circle() {
+        let draws = plan(
+            &view(),
+            &[Shape::AnchorCircle(vec![
+                (-0.1, 0.5),
+                (0.5, 0.1),
+                (1.1, 0.5),
+                (0.5, 0.9),
+            ])],
+        );
+        assert!(matches!(&draws[0], Draw::AnchorCircle(points) if points.len() == 4));
     }
 
     #[test]

@@ -376,6 +376,7 @@ impl<'ttf> Screen<'ttf> {
                 Draw::Mark(at) => self.show_mark(at.x, at.y)?,
                 Draw::Line(a, b) => self.show_line(*a, *b)?,
                 Draw::Outline(points) => self.show_outline(points)?,
+                Draw::AnchorCircle(points) => self.show_anchor_circle(points)?,
                 Draw::Text { at, text } => self.show_text(text, at.x, at.y, false)?,
                 Draw::Label { at, text } => self.show_text(text, at.x, at.y, true)?,
             }
@@ -828,6 +829,58 @@ impl<'ttf> Screen<'ttf> {
         Ok(())
     }
 
+    fn show_anchor_circle(&mut self, points: &[Point]) -> Result<(), String> {
+        if points.len() < 3 {
+            return Ok(());
+        }
+        let fill = Color::RGBA(211, 211, 211, 96);
+        self.canvas.set_blend_mode(BlendMode::Blend);
+        self.canvas.set_draw_color(fill);
+        let clip = self.clip();
+        let min_y = points
+            .iter()
+            .map(|point| f64::from(point.y))
+            .fold(f64::INFINITY, f64::min)
+            .ceil()
+            .max(clip.min_y)
+            .min(clip.max_y) as i32;
+        let max_y = points
+            .iter()
+            .map(|point| f64::from(point.y))
+            .fold(f64::NEG_INFINITY, f64::max)
+            .floor()
+            .max(clip.min_y)
+            .min(clip.max_y) as i32;
+        for y in min_y..=max_y {
+            let scan_y = f64::from(y) + 0.5;
+            let mut intersections = Vec::new();
+            for (a, b) in points.iter().zip(points.iter().cycle().skip(1)) {
+                let ay = f64::from(a.y);
+                let by = f64::from(b.y);
+                if (ay <= scan_y && scan_y < by) || (by <= scan_y && scan_y < ay) {
+                    let t = (scan_y - ay) / (by - ay);
+                    intersections.push(f64::from(a.x) + t * f64::from(b.x - a.x));
+                }
+            }
+            intersections.sort_by(f64::total_cmp);
+            for pair in intersections.chunks(2) {
+                if let [left, right] = pair {
+                    self.show_line_f64((*left, scan_y), (*right, scan_y), fill)?;
+                }
+            }
+        }
+
+        let outline = Color::BLACK;
+        for (a, b) in points.iter().zip(points.iter().cycle().skip(1)) {
+            self.show_line_f64(
+                (f64::from(a.x), f64::from(a.y)),
+                (f64::from(b.x), f64::from(b.y)),
+                outline,
+            )?;
+        }
+        Ok(())
+    }
+
     fn show_mark(&mut self, x: i32, y: i32) -> Result<(), String> {
         if !self.clip().contains(f64::from(x), f64::from(y)) {
             return Ok(());
@@ -854,6 +907,17 @@ impl<'ttf> Screen<'ttf> {
         self.canvas.draw_line(
             Point::new(i32::from(ax), i32::from(ay)),
             Point::new(i32::from(bx), i32::from(by)),
+        )
+    }
+
+    fn show_line_f64(&mut self, a: (f64, f64), b: (f64, f64), color: Color) -> Result<(), String> {
+        let Some(((ax, ay), (bx, by))) = clip_segment(a, b, &self.clip()) else {
+            return Ok(());
+        };
+        self.canvas.set_draw_color(color);
+        self.canvas.draw_line(
+            Point::new(ax.round() as i32, ay.round() as i32),
+            Point::new(bx.round() as i32, by.round() as i32),
         )
     }
 
