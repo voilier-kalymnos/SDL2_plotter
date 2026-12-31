@@ -222,7 +222,7 @@ impl Session {
         self.state.anchor_alarm_enabled
             && self
                 .anchor_distance_m()
-                .is_some_and(|distance| distance > self.state.anchor_chain_length_m + 10.0)
+                .is_some_and(|distance| distance > self.state.anchor_chain_length_m)
     }
 
     pub(crate) fn set_anchor_position(&mut self, position: (f64, f64)) {
@@ -1010,18 +1010,30 @@ mod tests {
     }
 
     #[test]
-    fn anchoring_uses_the_boat_position_and_chain_plus_ten_alarm_limit() {
+    fn anchoring_alarm_uses_the_configured_chain_radius() {
         let mut fx = session(&[2]);
         let now = Instant::now();
-        fx.session.on_boat(boat_at(26.0, 36.0), now);
+        let anchor = (26.0, 36.0);
+        fx.session.on_boat(boat_at(anchor.0, anchor.1), now);
         fx.session.execute_action(AppAction::SetAnchorAtBoat);
-        assert_eq!(fx.session.state.anchor_position, Some((26.0, 36.0)));
+        assert_eq!(fx.session.state.anchor_position, Some(anchor));
         assert_eq!(fx.session.state.anchor_chain_length_m, 30.0);
         assert!(!fx.session.anchor_alarm_active());
 
-        fx.session
-            .on_boat(boat_at(26.001, 36.0), now + Duration::from_secs(1));
-        assert!(fx.session.anchor_distance_m().unwrap() > 80.0);
+        let at_radius = crate::gps::destination_point(anchor, 30.0, 0.0);
+        fx.session.on_boat(
+            boat_at(at_radius.0, at_radius.1),
+            now + Duration::from_secs(1),
+        );
+        assert!((fx.session.anchor_distance_m().unwrap() - 30.0).abs() < 0.001);
+        assert!(!fx.session.anchor_alarm_active());
+
+        let beyond_radius = crate::gps::destination_point(anchor, 30.1, 0.0);
+        fx.session.on_boat(
+            boat_at(beyond_radius.0, beyond_radius.1),
+            now + Duration::from_secs(2),
+        );
+        assert!(fx.session.anchor_distance_m().unwrap() > 30.0);
         assert!(fx.session.anchor_alarm_active());
         assert!(fx.session.state.anchor_trace.len() >= 2);
         fx.finish();

@@ -117,7 +117,7 @@ impl Plotter<'_> {
             }
             shapes.push(crate::overlay::Shape::Outline(Self::anchor_circle(
                 anchor,
-                self.session.state.anchor_chain_length_m + 10.0,
+                self.session.state.anchor_chain_length_m,
             )));
         }
         if let Some(b) = self.session.highlight {
@@ -391,9 +391,9 @@ mod tests {
     use crate::mbtiles_renderer::ChartView;
 
     #[test]
-    fn anchor_circle_has_the_alarm_radius_at_high_latitude() {
+    fn anchor_circle_has_the_configured_radius_at_high_latitude() {
         let center = (18.0, 60.0);
-        let radius = 40.0;
+        let radius = 100.0;
         let points = Plotter::anchor_circle(center, radius);
 
         for point in points {
@@ -410,7 +410,7 @@ mod tests {
         let center = (18.0, 60.0);
         let view = ChartView::centred_on(center, 12.0, 0.0, 1200, 800);
         let centre = view.to_pixel(center);
-        let radii: Vec<_> = Plotter::anchor_circle(center, 40.0)
+        let radii: Vec<_> = Plotter::anchor_circle(center, 100.0)
             .iter()
             .map(|&point| {
                 let pixel = view.to_pixel(point);
