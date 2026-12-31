@@ -103,8 +103,6 @@ impl MenuBar {
                 title: "Anchoring",
                 entries: vec![
                     entry("Panel", AppAction::ToggleAnchoringPanel),
-                    entry("Set at boat", AppAction::SetAnchorAtBoat),
-                    entry("Clear", AppAction::ClearAnchor),
                     entry("Show/hide trace", AppAction::ToggleAnchorTrace),
                 ],
             },
@@ -392,7 +390,10 @@ mod tests {
         assert!(anchoring.entries.iter().all(|entry| {
             !matches!(
                 entry.action,
-                AppAction::IncreaseAnchorChain | AppAction::DecreaseAnchorChain
+                AppAction::IncreaseAnchorChain
+                    | AppAction::DecreaseAnchorChain
+                    | AppAction::SetAnchorAtBoat
+                    | AppAction::ClearAnchor
             )
         }));
     }
