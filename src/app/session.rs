@@ -231,6 +231,10 @@ impl Session {
         crate::gps::distance_meters(anchor, self.boat.position()) > self.state.anchor_chain_length_m
     }
 
+    pub(crate) fn navigation_track_visible(&self) -> bool {
+        self.track_enabled && self.state.display_track && self.state.anchor_position.is_none()
+    }
+
     pub(crate) fn set_anchor_position(&mut self, position: (f64, f64)) {
         self.state.anchor_position = Some(position);
         self.anchor_trace.clear();
@@ -1046,6 +1050,19 @@ mod tests {
         let fx = session(&[2]);
         assert!(fx.session.state.anchor_position.is_none());
         assert!(!fx.session.anchor_alarm_active());
+        fx.finish();
+    }
+
+    #[test]
+    fn navigation_track_hides_while_anchored_and_returns_after_raise() {
+        let mut fx = session(&[2]);
+        assert!(fx.session.navigation_track_visible());
+
+        fx.session.state.anchor_position = Some((26.0, 36.0));
+        assert!(!fx.session.navigation_track_visible());
+
+        fx.session.execute_action(AppAction::ClearAnchor);
+        assert!(fx.session.navigation_track_visible());
         fx.finish();
     }
 

@@ -23,6 +23,8 @@ pub enum Shape {
     /// The boat's track, in normalised Mercator coordinates (0..1) as the
     /// track stores them.
     Track(Vec<(f64, f64)>),
+    /// A thin geographic trace without point markers.
+    Trace(Vec<(f64, f64)>),
     /// Own boat; `bow`, `course` and `heading` are true, in radians. `bow`
     /// is where the hull points (`None`: no direction known, a round
     /// marker). `fix` is false while the position is only the last one
@@ -78,6 +80,7 @@ pub enum Draw {
     Route(Vec<Point>),
     Handles(Vec<Point>),
     Track(Vec<Point>),
+    Trace(Vec<Point>),
     Boat {
         at: Point,
         bow: Option<f64>,
@@ -139,6 +142,13 @@ pub fn plan(view: &ChartView, shapes: &[Shape]) -> Vec<Draw> {
             }
             Shape::Track(norm) => {
                 draws.extend(track_draws(view, norm));
+            }
+            Shape::Trace(points) => {
+                if !points.is_empty() {
+                    draws.push(Draw::Trace(
+                        points.iter().map(|&p| view.to_pixel(p)).collect(),
+                    ));
+                }
             }
             Shape::Boat {
                 at,
@@ -702,6 +712,15 @@ mod tests {
             ])],
         );
         assert!(matches!(&draws[0], Draw::AnchorCircle(points) if points.len() == 4));
+    }
+
+    #[test]
+    fn a_trace_is_planned_as_a_line_without_route_markers() {
+        let draws = plan(
+            &view(),
+            &[Shape::Trace(vec![(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])],
+        );
+        assert!(matches!(&draws[0], Draw::Trace(points) if points.len() == 3));
     }
 
     #[test]

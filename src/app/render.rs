@@ -102,7 +102,7 @@ impl Plotter<'_> {
                 }
             }));
         }
-        if self.session.track_enabled && self.session.state.display_track {
+        if self.session.navigation_track_visible() {
             shapes.extend(self.session.track.shape(Some(self.session.boat.position())));
         }
         if self.session.state.display_waypoint {
@@ -111,7 +111,7 @@ impl Plotter<'_> {
         if let Some(anchor) = self.session.state.anchor_position {
             shapes.push(crate::overlay::Shape::Mark(anchor));
             if !self.session.anchor_trace.is_empty() {
-                shapes.push(crate::overlay::Shape::Route(
+                shapes.push(crate::overlay::Shape::Trace(
                     self.session.anchor_trace.clone(),
                 ));
             }

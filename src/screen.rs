@@ -346,6 +346,9 @@ impl<'ttf> Screen<'ttf> {
                 Draw::Track(points) => {
                     let _ = self.show_track(points);
                 }
+                Draw::Trace(points) => {
+                    let _ = self.show_track(points);
+                }
                 Draw::Boat {
                     at,
                     bow,
