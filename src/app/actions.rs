@@ -201,9 +201,6 @@ impl Session {
                 self.anchor_move_mode = false;
                 crate::diagnostics::record("INFO", "Mouillage effacé");
             }
-            AppAction::ToggleAnchorAlarm => {
-                self.state.anchor_alarm_enabled = !self.state.anchor_alarm_enabled;
-            }
             AppAction::ToggleAnchorTrace => {
                 self.state.anchor_trace_enabled = !self.state.anchor_trace_enabled;
             }

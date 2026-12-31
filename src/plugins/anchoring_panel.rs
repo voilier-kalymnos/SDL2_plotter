@@ -42,7 +42,6 @@ impl<'ttf> AnchoringPanel<'ttf> {
         chain_m: f64,
         move_mode: bool,
         alarm: bool,
-        alarm_enabled: bool,
         trace_enabled: bool,
     ) -> Result<(), String> {
         let panel_width = (width as f32 * WIDTH_RATIO) as u32;
@@ -135,10 +134,8 @@ impl<'ttf> AnchoringPanel<'ttf> {
                 "Click chart to move anchor"
             } else if alarm {
                 "ALARME DE DÉRIVE"
-            } else if alarm_enabled {
-                "Alarme : active"
             } else {
-                "Alarme : inactive"
+                "Alarme : automatique"
             },
             row(7),
             TextAlign::Left,

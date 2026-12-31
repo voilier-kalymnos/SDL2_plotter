@@ -219,10 +219,8 @@ impl Session {
     }
 
     pub(crate) fn anchor_alarm_active(&self) -> bool {
-        self.state.anchor_alarm_enabled
-            && self
-                .anchor_distance_m()
-                .is_some_and(|distance| distance > self.state.anchor_chain_length_m)
+        self.anchor_distance_m()
+            .is_some_and(|distance| distance > self.state.anchor_chain_length_m)
     }
 
     pub(crate) fn set_anchor_position(&mut self, position: (f64, f64)) {

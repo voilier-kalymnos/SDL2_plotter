@@ -47,8 +47,6 @@ pub struct State {
     pub anchor_position: Option<(f64, f64)>,
     #[serde(default = "default_anchor_chain_length")]
     pub anchor_chain_length_m: f64,
-    #[serde(default = "default_anchor_alarm_enabled")]
-    pub anchor_alarm_enabled: bool,
     #[serde(default = "default_anchor_trace_enabled")]
     pub anchor_trace_enabled: bool,
     #[serde(default)]
@@ -115,7 +113,6 @@ impl State {
             magnetic: false,
             anchor_position: None,
             anchor_chain_length_m: default_anchor_chain_length(),
-            anchor_alarm_enabled: default_anchor_alarm_enabled(),
             anchor_trace_enabled: default_anchor_trace_enabled(),
             anchor_trace: Vec::new(),
         }
@@ -155,10 +152,6 @@ fn default_anchor_chain_length() -> f64 {
     30.0
 }
 
-fn default_anchor_alarm_enabled() -> bool {
-    true
-}
-
 fn default_anchor_trace_enabled() -> bool {
     true
 }
@@ -188,7 +181,6 @@ mod tests {
 
         assert!(!state.course_up);
         assert_eq!(state.anchor_chain_length_m, 30.0);
-        assert!(state.anchor_alarm_enabled);
     }
 
     #[test]

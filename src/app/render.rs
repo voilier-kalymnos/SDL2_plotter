@@ -180,7 +180,6 @@ impl Plotter<'_> {
                     self.session.state.anchor_chain_length_m,
                     self.session.anchor_move_mode,
                     self.session.anchor_alarm_active(),
-                    self.session.state.anchor_alarm_enabled,
                     self.session.state.anchor_trace_enabled,
                 )
                 .map_err(anyhow::Error::msg)?;

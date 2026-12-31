@@ -105,7 +105,6 @@ impl MenuBar {
                     entry("Panel", AppAction::ToggleAnchoringPanel),
                     entry("Set at boat", AppAction::SetAnchorAtBoat),
                     entry("Clear", AppAction::ClearAnchor),
-                    entry("Enable/disable alarm", AppAction::ToggleAnchorAlarm),
                     entry("Show/hide trace", AppAction::ToggleAnchorTrace),
                 ],
             },
