@@ -133,7 +133,11 @@ impl<'ttf> AnchoringPanel<'ttf> {
             if move_mode {
                 "Click chart to move anchor"
             } else if alarm {
-                "ALARME DE DÉRIVE"
+                if distance_m.is_none() {
+                    "ALARME : POSITION INDISPONIBLE"
+                } else {
+                    "ALARME DE DÉRIVE"
+                }
             } else {
                 "Alarme : automatique"
             },

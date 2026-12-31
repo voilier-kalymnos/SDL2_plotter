@@ -219,8 +219,13 @@ impl Session {
     }
 
     pub(crate) fn anchor_alarm_active(&self) -> bool {
-        self.anchor_distance_m()
-            .is_some_and(|distance| distance > self.state.anchor_chain_length_m)
+        let Some(anchor) = self.state.anchor_position else {
+            return false;
+        };
+        if !crate::geo_data::valid_position(anchor) || !valid_boat_position(&self.boat) {
+            return true;
+        }
+        crate::gps::distance_meters(anchor, self.boat.position()) > self.state.anchor_chain_length_m
     }
 
     pub(crate) fn set_anchor_position(&mut self, position: (f64, f64)) {
@@ -1034,6 +1039,35 @@ mod tests {
         assert!(fx.session.anchor_distance_m().unwrap() > 30.0);
         assert!(fx.session.anchor_alarm_active());
         assert!(fx.session.state.anchor_trace.len() >= 2);
+        fx.finish();
+    }
+
+    #[test]
+    fn no_anchor_does_not_raise_the_alarm() {
+        let fx = session(&[2]);
+        assert!(fx.session.state.anchor_position.is_none());
+        assert!(!fx.session.anchor_alarm_active());
+        fx.finish();
+    }
+
+    #[test]
+    fn an_anchor_without_a_valid_boat_position_raises_the_alarm() {
+        let mut fx = session(&[2]);
+        fx.session.state.anchor_position = Some((26.0, 36.0));
+        fx.session.boat = BoatState::default();
+
+        assert!(fx.session.anchor_alarm_active());
+        fx.finish();
+    }
+
+    #[test]
+    fn a_valid_boat_inside_the_anchor_radius_does_not_raise_the_alarm() {
+        let mut fx = session(&[2]);
+        let anchor = (26.0, 36.0);
+        fx.session.state.anchor_position = Some(anchor);
+        fx.session.boat = boat_at(anchor.0, anchor.1);
+
+        assert!(!fx.session.anchor_alarm_active());
         fx.finish();
     }
 
