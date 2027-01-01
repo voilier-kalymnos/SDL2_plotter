@@ -170,7 +170,6 @@ impl Session {
                 if opening {
                     self.state.navigation_panel = false;
                     self.state.pypilot_panel = false;
-                    self.zoom_in_for_anchor_panel();
                 } else {
                     self.anchor_move_mode = false;
                 }
@@ -190,7 +189,11 @@ impl Session {
             }
             AppAction::SetAnchorAt(position) => {
                 if crate::geo_data::valid_position(position) {
-                    self.set_anchor_position(position);
+                    if self.anchor_move_mode {
+                        self.move_anchor_position(position);
+                    } else {
+                        self.set_anchor_position(position);
+                    }
                 } else {
                     crate::diagnostics::record("WARN", "Mouillage ignoré: position invalide");
                 }
@@ -208,6 +211,16 @@ impl Session {
             AppAction::DecreaseAnchorChain => {
                 self.state.anchor_chain_length_m =
                     (self.state.anchor_chain_length_m - 10.0).max(1.0);
+            }
+            AppAction::ToggleAnchorSuperZoom => {
+                self.state.anchor_super_zoom = !self.state.anchor_super_zoom;
+                let zoom = if self.state.anchor_super_zoom {
+                    self.state.zoom.saturating_add(2)
+                } else {
+                    self.state.zoom.saturating_sub(2)
+                };
+                self.anchor_on_visible_center();
+                self.zoom_to(zoom);
             }
             AppAction::TogglePypilotPanel => {
                 self.state.pypilot_panel = !self.state.pypilot_panel;
@@ -456,13 +469,6 @@ impl Session {
     fn zoom_to(&mut self, zoom: i32) {
         self.renderer.zoom_to(zoom);
         self.state.zoom = zoom;
-    }
-
-    /// Enlarges the anchoring view even when the current chart has no deeper
-    /// tile. The renderer can overscale its last level for this panel.
-    pub(crate) fn zoom_in_for_anchor_panel(&mut self) {
-        self.anchor_on_visible_center();
-        self.zoom_to(self.state.zoom.saturating_add(2));
     }
 
     pub(super) fn center_map_on_visible_center(&mut self) {

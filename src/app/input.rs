@@ -477,6 +477,7 @@ impl Plotter<'_> {
                 {
                     if let Some(action) = crate::plugins::anchoring_panel::AnchoringPanel::action_at(
                         screen.screen_width,
+                        self.session.state.anchor_position.is_some(),
                         x,
                         y,
                     ) {

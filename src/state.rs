@@ -32,6 +32,8 @@ pub struct State {
     #[serde(default)]
     pub anchor_panel: bool,
     #[serde(default)]
+    pub anchor_super_zoom: bool,
+    #[serde(default)]
     pub pypilot_panel: bool,
     #[serde(default = "default_ais_alarm_enabled")]
     pub ais_alarm_enabled: bool,
@@ -102,6 +104,7 @@ impl State {
             display_ais: true,
             navigation_panel: false,
             anchor_panel: false,
+            anchor_super_zoom: false,
             pypilot_panel: false,
             ais_alarm_enabled: true,
             course_up: false,

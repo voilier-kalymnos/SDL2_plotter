@@ -164,10 +164,6 @@ impl Session {
         session.state.zoom = session.renderer.zoom();
         // The renderer knows where it is looking before the first event or frame.
         session.sync_view();
-        if session.state.anchor_panel {
-            session.zoom_in_for_anchor_panel();
-            session.sync_view();
-        }
         session
     }
 
@@ -244,6 +240,12 @@ impl Session {
         self.anchor_trace.clear();
         self.anchor_move_mode = false;
         crate::diagnostics::record("INFO", "Mouillage défini à la position choisie");
+    }
+
+    pub(crate) fn move_anchor_position(&mut self, position: (f64, f64)) {
+        self.state.anchor_position = Some(position);
+        self.anchor_move_mode = false;
+        crate::diagnostics::record("INFO", "Mouillage déplacé à la position choisie");
     }
 
     fn update_anchor_trace(&mut self) {
@@ -1111,7 +1113,7 @@ mod tests {
     }
 
     #[test]
-    fn anchor_move_places_at_valid_coordinates_and_reseeds_trace() {
+    fn anchor_move_places_at_valid_coordinates_and_keeps_trace() {
         let mut fx = session(&[2]);
         fx.session.state.anchor_position = Some((26.0, 36.0));
         fx.session.anchor_trace = vec![(26.0, 36.0), (26.0001, 36.0)];
@@ -1122,7 +1124,7 @@ mod tests {
 
         assert!(!fx.session.anchor_move_mode);
         assert_eq!(fx.session.state.anchor_position, Some((27.0, 37.0)));
-        assert!(fx.session.anchor_trace.is_empty());
+        assert_eq!(fx.session.anchor_trace, vec![(26.0, 36.0), (26.0001, 36.0)]);
         fx.finish();
     }
 
@@ -1140,7 +1142,7 @@ mod tests {
     }
 
     #[test]
-    fn opening_the_anchoring_panel_zooms_in_twice_but_closing_does_not_zoom_out() {
+    fn opening_the_anchoring_panel_does_not_change_zoom() {
         let mut fx = session(&[2]);
         fx.session.state.zoom = 2;
         fx.session.renderer.zoom_to(2);
@@ -1149,27 +1151,41 @@ mod tests {
 
         fx.session.execute_action(AppAction::ToggleAnchoringPanel);
         assert!(fx.session.state.anchor_panel);
-        assert_eq!(fx.session.state.zoom, 4);
-        std::thread::sleep(Duration::from_millis(250));
-        assert!(fx.session.renderer.advance_zoom_animation());
-        assert_eq!(fx.session.renderer.display_zoom(), 4.0);
+        assert_eq!(fx.session.state.zoom, 2);
 
         fx.session.execute_action(AppAction::ToggleAnchoringPanel);
         assert!(!fx.session.state.anchor_panel);
-        assert_eq!(fx.session.state.zoom, 4);
+        assert_eq!(fx.session.state.zoom, 2);
         fx.finish();
     }
 
     #[test]
-    fn a_persisted_open_anchoring_panel_zooms_once_at_startup() {
+    fn a_persisted_open_anchoring_panel_does_not_change_zoom_at_startup() {
         let mut fx = session_with_anchor_panel(&[2]);
         assert!(fx.session.state.anchor_panel);
-        assert_eq!(fx.session.state.zoom, 4);
-        assert_eq!(fx.session.renderer.zoom(), 4);
+        assert_eq!(fx.session.state.zoom, 2);
+        assert_eq!(fx.session.renderer.zoom(), 2);
         assert!((fx.session.renderer.display_zoom() - 2.0).abs() < f64::EPSILON);
 
         fx.session.sync_view();
+        assert_eq!(fx.session.state.zoom, 2);
+        fx.finish();
+    }
+
+    #[test]
+    fn anchor_super_zoom_toggles_two_zoom_levels() {
+        let mut fx = session(&[2]);
+        fx.session.state.zoom = 2;
+        fx.session.renderer.zoom_to(2);
+        fx.session.sync_view();
+
+        fx.session.execute_action(AppAction::ToggleAnchorSuperZoom);
+        assert!(fx.session.state.anchor_super_zoom);
         assert_eq!(fx.session.state.zoom, 4);
+
+        fx.session.execute_action(AppAction::ToggleAnchorSuperZoom);
+        assert!(!fx.session.state.anchor_super_zoom);
+        assert_eq!(fx.session.state.zoom, 2);
         fx.finish();
     }
 

@@ -824,11 +824,15 @@ impl<'ttf> Screen<'ttf> {
     /// the screen, so do not pass them directly to SDL.
     fn show_trace(&mut self, pts: &[Point]) -> Result<(), String> {
         let color = configured_color(self.appearance.track_color);
+        self.canvas.set_draw_color(color);
         for segment in pts.windows(2) {
             let Some(((ax, ay), (bx, by))) = self.clip().segment_i16(segment[0], segment[1]) else {
                 continue;
             };
-            self.canvas.thick_line(ax, ay, bx, by, 1, gfx(color))?;
+            self.canvas.draw_line(
+                Point::new(i32::from(ax), i32::from(ay)),
+                Point::new(i32::from(bx), i32::from(by)),
+            )?;
         }
         Ok(())
     }
